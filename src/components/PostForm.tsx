@@ -30,6 +30,7 @@ export function PostForm({
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api.names().then((r) => setKnownNames(r.names), () => {});
@@ -42,7 +43,9 @@ export function PostForm({
     };
   }, [onClose]);
 
-  const pickPhoto = async (file: File | undefined) => {
+  const pickPhoto = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = ''; // so choosing the same file again still fires onChange
     if (!file) return;
     setError('');
     setPhotoBusy(true);
@@ -52,7 +55,6 @@ export function PostForm({
       setError((e as Error).message);
     } finally {
       setPhotoBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -208,17 +210,38 @@ export function PostForm({
                   Remove
                 </button>
               </div>
+            ) : photoBusy ? (
+              <div className="dropzone text-center">Processing…</div>
             ) : (
-              <button type="button" onClick={() => fileRef.current?.click()} disabled={photoBusy} className="dropzone">
-                {photoBusy ? 'Processing…' : 'Add a photo'}
-              </button>
+              // "Take photo" only shows on touch devices: desktop browsers ignore
+              // `capture` and would just open the same file picker twice.
+              <div className="grid gap-2 pointer-coarse:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => cameraRef.current?.click()}
+                  className="dropzone hidden pointer-coarse:block"
+                >
+                  Take photo
+                </button>
+                <button type="button" onClick={() => fileRef.current?.click()} className="dropzone">
+                  Choose photo
+                </button>
+              </div>
             )}
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => pickPhoto(e.currentTarget)}
+            />
             <input
               ref={fileRef}
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => pickPhoto(e.target.files?.[0])}
+              onChange={(e) => pickPhoto(e.currentTarget)}
             />
           </div>
 

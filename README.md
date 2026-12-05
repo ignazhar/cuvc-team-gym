@@ -2,7 +2,7 @@
 
 A small web app where the team logs workouts and competes on weekly and all-time rankings. Built for the Christmas break, but it works any time.
 
-- **Log a workout:** your name, gym / run / other, minutes, date, and optionally distance for runs, a note and a photo as proof.
+- **Log a workout:** your name, gym / run / other, minutes, date, and optionally distance for runs, a note and a photo as proof. On a phone, **Take photo** opens the camera straight away; **Choose photo** picks one from the library.
 - **Timer:** start a stopwatch when you begin. It survives closing the tab or locking your phone. **Finish** fills in the post form for you.
 - **Feed:** everyone's workouts, newest first. Tap a name to see only their posts.
 - **Rankings:** weekly (Mon–Sun, with ← → to browse past weeks) or all time. Rank by workouts, time or run km. The team totals and 🔥 streaks (days in a row with a workout) are shown too.
