@@ -25,7 +25,6 @@ html[data-look='boathouse'] {
   --danger: #a3302a;
   --font-body: 'Source Sans 3 Variable', system-ui, sans-serif;
   --font-display: 'EB Garamond Variable', Georgia, serif;
-  --font-num: 'EB Garamond Variable', Georgia, serif;
   --radius: 2px;
 }
 
@@ -47,7 +46,6 @@ html[data-look='scoreboard'] {
   --bar-ink: #8eebd8;
   --font-body: 'Barlow', system-ui, sans-serif;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --font-num: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --radius: 0px;
 }
 
@@ -66,7 +64,6 @@ html[data-look='logbook'] {
   --danger: #b42318;
   --font-body: 'IBM Plex Mono', ui-monospace, monospace;
   --font-display: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-num: 'IBM Plex Mono', ui-monospace, monospace;
   --radius: 0px;
 }
 
@@ -141,7 +138,7 @@ html[data-look='logbook'] {
     color: var(--muted);
   }
   .num {
-    font-family: var(--font-num);
+    font-family: var(--font-display);
     font-variant-numeric: tabular-nums lining-nums;
   }
   .label {
@@ -426,7 +423,7 @@ html[data-look='logbook'] {
     text-transform: uppercase;
   }
   .stat-value {
-    font-family: var(--font-num);
+    font-family: var(--font-display);
     font-size: 1.4rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
@@ -470,22 +467,10 @@ html[data-look='logbook'] {
   .state-retry {
     margin-top: 0.75rem;
   }
-  .footnote {
-    color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1rem;
-    text-align: center;
-  }
 
   /* settings: theme picker */
   .settings {
     padding-top: 1.5rem;
-  }
-  .settings-text {
-    margin-top: 0.4rem;
-    max-width: 22rem;
-    color: var(--muted);
-    font-size: 0.875rem;
   }
   .theme-group {
     margin-top: 1.75rem;
@@ -512,8 +497,8 @@ html[data-look='logbook'] {
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
     padding-bottom: 0.3rem;
     overflow: hidden;
     border-radius: calc(var(--radius) * 0.75);
@@ -530,19 +515,10 @@ html[data-look='logbook'] {
     height: 0.375rem;
     background: var(--sw-accent);
   }
-  .theme-text {
+  .theme-name {
     flex: 1;
     min-width: 0;
-  }
-  .theme-name {
-    display: block;
     font-weight: 600;
-  }
-  .theme-note {
-    display: block;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
   }
   .theme-radio {
     flex-shrink: 0;
@@ -580,7 +556,7 @@ html[data-look='logbook'] {
     text-align: center;
   }
   .timer-clock {
-    font-family: var(--font-num);
+    font-family: var(--font-display);
     font-size: 1.875rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
@@ -601,7 +577,7 @@ html[data-look='logbook'] {
     border-left: 1px solid var(--line);
   }
   .totals-value {
-    font-family: var(--font-num);
+    font-family: var(--font-display);
     font-size: 1.5rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
@@ -818,7 +794,7 @@ html[data-look='logbook'] {
   .pos {
     width: 1.75rem;
     flex-shrink: 0;
-    font-family: var(--font-num);
+    font-family: var(--font-display);
     font-size: 1.35rem;
     font-variant-numeric: tabular-nums lining-nums;
     color: var(--muted);
@@ -842,7 +818,7 @@ html[data-look='logbook'] {
   .board-value {
     min-width: 3.5rem;
     flex-shrink: 0;
-    font-family: var(--font-num);
+    font-family: var(--font-display);
     font-size: 1.4rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
@@ -1142,7 +1118,6 @@ html[data-look='logbook'] {
 html:is([data-look='volt'], [data-look='home'], [data-look='away'], [data-look='crest']) {
   --radius: 0px;
   --font-body: 'Archivo Variable', sans-serif;
-  --font-num: 'Archivo Variable', sans-serif;
   --display-weight: 800;
   --display-stretch: normal;
   --mast-size: 3.25rem;
@@ -1263,7 +1238,6 @@ html[data-look='lanes'] {
   --band-muted: #9fb6bd;
   --font-body: 'Instrument Sans Variable', sans-serif;
   --font-display: 'Big Shoulders Display Variable', sans-serif;
-  --font-num: 'Big Shoulders Display Variable', sans-serif;
   --radius: 4px;
 }
 
@@ -1283,7 +1257,6 @@ html[data-look='spine'] {
   --signal: #e0362c;
   --font-body: 'IBM Plex Sans', sans-serif;
   --font-display: 'Schibsted Grotesk Variable', sans-serif;
-  --font-num: 'Schibsted Grotesk Variable', sans-serif;
   --radius: 0px;
 }
 
@@ -1304,7 +1277,6 @@ html[data-look='split'] {
   --gutter-ink: #16201f;
   --font-body: 'Red Hat Text Variable', sans-serif;
   --font-display: 'Red Hat Display Variable', sans-serif;
-  --font-num: 'Red Hat Display Variable', sans-serif;
   --radius: 4px;
 }
 
@@ -1328,7 +1300,6 @@ html[data-look='strain'] {
   --band-muted: #8fa9a3;
   --font-body: 'Sofia Sans Variable', sans-serif;
   --font-display: 'Sofia Sans Extra Condensed Variable', sans-serif;
-  --font-num: 'Sofia Sans Extra Condensed Variable', sans-serif;
   --radius: 6px;
 }
 
@@ -1455,6 +1426,11 @@ html[data-look='strain'] {
     .label {
       font-weight: 700;
       letter-spacing: 0.14em;
+    }
+    /* Small figures stay in the text face; the display face is for big numbers. */
+    .num,
+    .stat-value {
+      font-family: var(--font-body);
     }
     .masthead {
       align-items: flex-end;
@@ -1748,9 +1724,6 @@ html[data-look='strain'] {
     .state-loading .state-title {
       color: var(--muted);
       font-size: 1.25rem;
-    }
-    .footnote {
-      text-align: left;
     }
     .dock {
       border-top: 0;
@@ -2090,9 +2063,6 @@ html[data-look='strain'] {
       color: var(--muted);
       font-size: 1.5rem;
     }
-    .footnote {
-      text-align: left;
-    }
     .dock {
       border-top: 0;
     }
@@ -2396,10 +2366,6 @@ html[data-look='strain'] {
     .state-retry {
       justify-self: start;
     }
-    .footnote {
-      padding-left: 7.75rem;
-      text-align: left;
-    }
     .sheet {
       border-top: 10px solid var(--accent);
     }
@@ -2638,9 +2604,6 @@ html[data-look='strain'] {
     .state-loading .state-title {
       font-size: 1rem;
       font-weight: 400;
-    }
-    .footnote {
-      text-align: left;
     }
     .sheet {
       border-top: 0;
@@ -2893,7 +2856,7 @@ html[data-look='strain'] {
     .board-cols .col {
       grid-row: 1 / span 2;
       color: var(--muted);
-      font-family: var(--font-num);
+      font-family: var(--font-display);
       font-size: 1.375rem;
       font-weight: 400;
       font-variant-numeric: tabular-nums lining-nums;
@@ -2928,9 +2891,6 @@ html[data-look='strain'] {
     .state-loading .state-title {
       color: var(--muted);
       font-size: 1.5rem;
-    }
-    .footnote {
-      text-align: left;
     }
     .dock {
       border-top: 0;

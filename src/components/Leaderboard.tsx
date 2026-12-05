@@ -194,9 +194,7 @@ export function Leaderboard({
               </span>
               <span className="leader" aria-hidden />
               {r.streak > 1 && (
-                <span className="streak" title={`${r.streak} days in a row (best: ${r.bestStreak})`}>
-                  {r.streak}-day streak
-                </span>
+                <span className="streak">{r.streak}-day streak</span>
               )}
               <span className="board-value">{metricValue(r, metric)}</span>
               <span className="board-cols">
@@ -208,18 +206,7 @@ export function Leaderboard({
           </li>
         ))}
       </ol>
-      {board && !error && visible.length === 0 && (
-        <State kind="empty" title={emptyTitle}>
-          {metric === 'km'
-            ? 'Add a distance when you log a run and it counts here.'
-            : period === 'week' && week !== thisWeek
-              ? null
-              : 'Log a workout and you go straight to the top.'}
-        </State>
-      )}
-      <p className="footnote">
-        Weeks run Monday to Sunday. A streak is days in a row with a workout. Tap a name to see their posts.
-      </p>
+      {board && !error && visible.length === 0 && <State kind="empty" title={emptyTitle} />}
     </section>
   );
 }

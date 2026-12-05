@@ -11,9 +11,6 @@ export function Settings({ look, onLook }: { look: LookId; onLook: (id: LookId) 
     <section aria-label="Settings" className="settings">
       <fieldset>
         <legend className="sheet-title">Theme</legend>
-        <p className="settings-text">
-          Only changes the app on this phone. Most themes go dark when your phone does.
-        </p>
 
         {GROUPS.map((g) => (
           <div key={g.id} className="theme-group">
@@ -45,10 +42,7 @@ export function Settings({ look, onLook }: { look: LookId; onLook: (id: LookId) 
                   >
                     Aa
                   </span>
-                  <span className="theme-text">
-                    <span className="theme-name">{l.name}</span>
-                    <span className="theme-note">{l.note}</span>
-                  </span>
+                  <span className="theme-name">{l.name}</span>
                   <span className="theme-radio" aria-hidden />
                 </label>
               ))}

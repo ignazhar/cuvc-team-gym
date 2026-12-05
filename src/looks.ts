@@ -33,28 +33,24 @@ export const LOOKS = [
   {
     id: 'away',
     name: 'Away kit',
-    note: 'Black and mint, from the away shirt. Always dark.',
     group: 'club',
     swatch: { bg: '#131313', ink: '#f5f5f3', accent: '#7fd1b1', font: "'Bitter Variable', serif", weight: 800 },
   },
   {
     id: 'home',
     name: 'Home kit',
-    note: 'Teal and yellow, from the home shirt.',
     group: 'club',
     swatch: { bg: '#529c8a', ink: '#ffffff', accent: '#e9c84a', font: "'Bitter Variable', serif", weight: 800 },
   },
   {
     id: 'volt',
     name: 'Volt',
-    note: 'White and Cambridge blue, with big poster numbers.',
     group: 'club',
     swatch: { bg: '#ffffff', ink: '#0f1316', accent: '#8eebd8', font: "'Anton', sans-serif", weight: 400 },
   },
   {
     id: 'crest',
     name: 'Crest',
-    note: 'Black and white, with the red of the lion.',
     group: 'club',
     swatch: {
       bg: '#ffffff',
@@ -68,28 +64,24 @@ export const LOOKS = [
   {
     id: 'boathouse',
     name: 'Boathouse',
-    note: 'Paper, serif type and heritage green.',
     group: 'more',
     swatch: { bg: '#f4f1e8', ink: '#13262d', accent: '#85b09a', font: "'EB Garamond Variable', serif", weight: 500 },
   },
   {
     id: 'scoreboard',
     name: 'Scoreboard',
-    note: 'Dark blue and Cambridge blue, condensed type.',
     group: 'more',
     swatch: { bg: '#133844', ink: '#eefaf8', accent: '#8eebd8', font: "'Barlow Condensed', sans-serif", weight: 700 },
   },
   {
     id: 'logbook',
     name: 'Logbook',
-    note: 'Typewriter type, like a training diary.',
     group: 'more',
     swatch: { bg: '#fafaf7', ink: '#1a1a1a', accent: '#8eebd8', font: "'IBM Plex Mono', monospace", weight: 600 },
   },
   {
     id: 'lanes',
     name: 'Lanes',
-    note: 'Dark blue and amber, rankings drawn as bars.',
     group: 'more',
     swatch: {
       bg: '#ffffff',
@@ -102,7 +94,6 @@ export const LOOKS = [
   {
     id: 'spine',
     name: 'Spine',
-    note: 'Black and white on a strict grid, teal labels.',
     group: 'more',
     swatch: {
       bg: '#ffffff',
@@ -115,7 +106,6 @@ export const LOOKS = [
   {
     id: 'split',
     name: 'Split',
-    note: 'Light blue date column, orange highlights.',
     group: 'more',
     swatch: {
       bg: '#f5f7f7',
@@ -128,7 +118,6 @@ export const LOOKS = [
   {
     id: 'strain',
     name: 'Strain',
-    note: 'Deep green and signal yellow. Always dark.',
     group: 'more',
     swatch: {
       bg: '#0c2b2a',
@@ -138,7 +127,7 @@ export const LOOKS = [
       weight: 800,
     },
   },
-] as const satisfies readonly { id: string; name: string; note: string; group: 'club' | 'more'; swatch: Swatch }[];
+] as const satisfies readonly { id: string; name: string; group: 'club' | 'more'; swatch: Swatch }[];
 
 export type LookId = (typeof LOOKS)[number]['id'];
 

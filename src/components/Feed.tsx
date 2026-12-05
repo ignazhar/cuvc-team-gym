@@ -190,9 +190,7 @@ export function Feed({
       )}
 
       {!loading && !error && posts.length === 0 && (
-        <State kind="empty" title={person ? `${person.name} hasn't posted anything yet.` : 'No workouts yet.'}>
-          {person ? 'Their workouts will show up here.' : 'Log the first one and it shows up here for everyone.'}
-        </State>
+        <State kind="empty" title={person ? `${person.name} hasn't posted anything yet.` : 'No workouts yet.'} />
       )}
 
       {loading && <State kind="loading" title={posts.length ? 'Loading older workouts…' : 'Loading workouts…'} />}
