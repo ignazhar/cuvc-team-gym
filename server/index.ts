@@ -128,6 +128,7 @@ const stmt = {
      FROM posts WHERE date >= ? AND date <= ?
      GROUP BY date ORDER BY date`,
   ),
+  firstDate: db.prepare('SELECT MIN(date) AS date FROM posts'),
 };
 
 const app = express();
@@ -240,6 +241,8 @@ app.delete('/api/posts/:id', requireTeam, (req, res) => {
 app.get('/api/leaderboard', requireTeam, (req, res) => {
   const from = query(req, 'from') ?? '0000-01-01';
   const to = query(req, 'to') ?? '9999-12-31';
+  // A bounded range (a week) also lists which days each person trained, for the day dots.
+  const withDays = query(req, 'from') != null && query(req, 'to') != null;
   const todayParam = query(req, 'today');
   const today = isIsoDate(todayParam) ? todayParam : new Date().toISOString().slice(0, 10);
 
@@ -266,6 +269,7 @@ app.get('/api/leaderboard', requireTeam, (req, res) => {
       km: Math.round(r.km * 100) / 100,
       streak: currentStreak(dates, today),
       bestStreak: bestStreak(dates),
+      ...(withDays && { days: [...dates].filter((d) => d >= from && d <= to).sort() }),
     };
   });
 
@@ -282,12 +286,14 @@ app.get('/api/leaderboard', requireTeam, (req, res) => {
   res.json({ rows, totals });
 });
 
-// Whole-team workouts per day, for the activity heatmap.
+// Whole-team workouts per day, for the activity heatmap. `first` is the team's
+// first workout ever, so days before the app was in use can be drawn blank.
 app.get('/api/activity', requireTeam, (req, res) => {
   const from = query(req, 'from');
   const to = query(req, 'to');
   if (!isIsoDate(from) || !isIsoDate(to) || from > to) throw new HttpError(400, 'Invalid date range');
-  res.json({ days: stmt.activity.all(from, to) });
+  const first = (stmt.firstDate.get() as { date: string | null }).date;
+  res.json({ days: stmt.activity.all(from, to), first });
 });
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));

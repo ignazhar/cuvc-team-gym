@@ -24,6 +24,8 @@ export type LeaderboardRow = {
   km: number;
   streak: number;
   bestStreak: number;
+  /** Days this person trained, only for a bounded range (a week). */
+  days?: string[];
 };
 
 export type Leaderboard = {
@@ -110,5 +112,6 @@ export const api = {
   leaderboard: (opts: { from?: string; to?: string; today: string }) =>
     request<Leaderboard>(`/api/leaderboard${qs(opts)}`),
 
-  activity: (opts: { from: string; to: string }) => request<{ days: ActivityDay[] }>(`/api/activity${qs(opts)}`),
+  activity: (opts: { from: string; to: string }) =>
+    request<{ days: ActivityDay[]; first: string | null }>(`/api/activity${qs(opts)}`),
 };

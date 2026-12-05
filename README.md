@@ -2,10 +2,21 @@
 
 A small web app where the team logs workouts and competes on weekly and all-time rankings. Built for the Christmas break, but it works any time.
 
+<p align="center">
+  <img src="docs/screenshots/app.png" width="840" alt="Three phone screens: the workout feed, the team activity heatmap, and the weekly rankings with medals and day dots">
+</p>
+
 - **Log a workout:** your name, gym / run / other, minutes, date, and optionally distance for runs, a note and a photo as proof. On a phone, **Take photo** opens the camera straight away; **Choose photo** picks one from the library.
 - **Timer:** start a stopwatch when you begin. It survives closing the tab or locking your phone. **Finish** fills in the post form for you.
 - **Feed:** everyone's workouts, newest first. Tap a name to see only their posts.
-- **Rankings:** weekly (Mon–Sun, with ← → to browse past weeks) or all time. Rank by workouts, time or run km. The team totals and 🔥 streaks (days in a row with a workout) are shown too.
+- **Rankings:** weekly (Mon–Sun, with ← → to browse past weeks) or all time. Rank by workouts, time or run km. Gold, silver and bronze medals mark the top three, and in the weekly view seven dots under each name show which days they trained. The team totals and streaks (days in a row with a workout) are shown too.
+- **Team activity:** a heatmap of the whole team's last 8 weeks, one square per day, darker the more workouts were logged. Hover or tap a day for its count; tap a week to open its rankings.
+- **Themes:** 11 looks in Settings, four in the club's kit colours (Away kit, Home kit, Volt, Crest) and seven more. Most follow the phone's dark mode. The choice is saved per device.
+
+<p align="center">
+  <img src="docs/screenshots/themes.png" width="840" alt="The same team activity heatmap in five themes: Volt, Crest, Lanes, Boathouse and Strain">
+  <br><sub>The same week in Volt, Crest, Lanes, Boathouse and Strain</sub>
+</p>
 
 There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. You can delete posts made from your own device.
 

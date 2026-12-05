@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api, type Leaderboard as Board, type LeaderboardRow } from '../api.ts';
-import { addDays, formatMinutes, formatWeek, todayISO, weekStart } from '../lib/dates.ts';
+import { addDays, dayParts, formatMinutes, formatWeek, todayISO, weekStart } from '../lib/dates.ts';
 import { Heatmap } from './Heatmap.tsx';
 import { initials, Segmented, State } from './ui.tsx';
 
@@ -43,6 +43,26 @@ function Medal({ place }: { place: number }) {
   );
 }
 
+/** Seven dots, Monday to Sunday: which days of the week this person trained. */
+function DayDots({ week, days, today }: { week: string; days: string[]; today: string }) {
+  const trained = new Set(days);
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  const names = dates.filter((d) => trained.has(d)).map((d) => dayParts(d).weekday);
+  return (
+    <span className="board-days" role="img" aria-label={`Trained ${names.join(', ')}`}>
+      {dates.map((d) => (
+        <span
+          key={d}
+          className="board-day"
+          data-on={trained.has(d) || undefined}
+          data-today={d === today || undefined}
+          data-future={d > today || undefined}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function Leaderboard({
   refreshKey,
   onPerson,
@@ -56,6 +76,8 @@ export function Leaderboard({
   const [week, setWeek] = useState(thisWeek);
   const [metric, setMetric] = useState<Metric>('workouts');
   const [board, setBoard] = useState<Board | null>(null);
+  // The week the loaded board is for, so day dots never pair one week's days with another's dates.
+  const [boardWeek, setBoardWeek] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -64,7 +86,11 @@ export function Leaderboard({
     setError('');
     const range = period === 'week' ? { from: week, to: addDays(week, 6) } : {};
     api.leaderboard({ ...range, today }).then(
-      (b) => !cancelled && setBoard(b),
+      (b) => {
+        if (cancelled) return;
+        setBoard(b);
+        setBoardWeek(period === 'week' ? week : null);
+      },
       (e) => !cancelled && setError((e as Error).message),
     );
     return () => {
@@ -89,7 +115,15 @@ export function Leaderboard({
 
   return (
     <section className="mt-4 space-y-4" aria-label="Rankings">
-      <Heatmap today={today} refreshKey={refreshKey} selectedWeek={period === 'week' ? week : null} />
+      <Heatmap
+        today={today}
+        refreshKey={refreshKey}
+        selectedWeek={period === 'week' ? week : null}
+        onWeek={(monday) => {
+          setPeriod('week');
+          setWeek(monday);
+        }}
+      />
 
       <Segmented
         label="Period"
@@ -191,6 +225,7 @@ export function Leaderboard({
                   {r.workouts} workout{r.workouts === 1 ? '' : 's'} · {formatMinutes(r.minutes)}
                   {r.km > 0 && ` · ${r.km} km`}
                 </span>
+                {boardWeek === week && r.days && <DayDots week={week} days={r.days} today={today} />}
               </span>
               <span className="leader" aria-hidden />
               {r.streak > 1 && (
