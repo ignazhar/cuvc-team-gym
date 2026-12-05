@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import type { WorkoutType } from '../api.ts';
 import { formatClock } from '../lib/dates.ts';
+import type { Draft } from '../lib/exercises.ts';
 import { KEYS, load, save } from '../lib/storage.ts';
+import { ExerciseList } from './Exercises.tsx';
 import { TYPE_LABEL } from './ui.tsx';
 
-type Running = { type: WorkoutType; startedAt: number };
+type Running = { type: WorkoutType; startedAt: number; exercises?: Draft[] };
 
 /**
- * A stopwatch for the workout in progress. The start time lives in
- * localStorage, so closing the tab or locking the phone doesn't lose it.
+ * A stopwatch for the workout in progress, with the exercises done so far. Both
+ * live in localStorage, so closing the tab or locking the phone doesn't lose them.
  */
-export function Timer({ onFinish }: { onFinish: (type: WorkoutType, minutes: number) => void }) {
+export function Timer({
+  onFinish,
+}: {
+  onFinish: (type: WorkoutType, minutes: number, exercises: Draft[]) => void;
+}) {
   const [running, setRunning] = useState<Running | null>(() => load<Running | null>(KEYS.timer, null));
   const [now, setNow] = useState(Date.now());
 
@@ -30,6 +36,13 @@ export function Timer({ onFinish }: { onFinish: (type: WorkoutType, minutes: num
   const stop = () => {
     save(KEYS.timer, null);
     setRunning(null);
+  };
+
+  const setExercises = (exercises: Draft[]) => {
+    if (!running) return;
+    const r = { ...running, exercises };
+    save(KEYS.timer, r);
+    setRunning(r);
   };
 
   if (!running) {
@@ -66,11 +79,12 @@ export function Timer({ onFinish }: { onFinish: (type: WorkoutType, minutes: num
         className="btn btn-primary"
         onClick={() => {
           stop();
-          onFinish(running.type, Math.max(1, Math.round(elapsed / 60000)));
+          onFinish(running.type, Math.max(1, Math.round(elapsed / 60000)), running.exercises ?? []);
         }}
       >
         Finish
       </button>
+      <ExerciseList className="timer-exercises" value={running.exercises ?? []} onChange={setExercises} />
     </div>
   );
 }

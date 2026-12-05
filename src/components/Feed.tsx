@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Post } from '../api.ts';
 import { dayParts, formatDay, formatMinutes, formatPace } from '../lib/dates.ts';
+import { formatFigures } from '../lib/exercises.ts';
 import { initials, State, TYPE_LABEL } from './ui.tsx';
 
 function timeAgo(iso: string): string {
@@ -86,6 +87,18 @@ function PostCard({
             <Stat label="Pace" value={formatPace(post.durationMin, post.distanceKm)} unit="/km" />
           )}
         </dl>
+
+        {post.exercises.length > 0 && (
+          <ul className="post-exercises">
+            {post.exercises.map((e, i) => (
+              <li key={i} className="post-ex">
+                <span className="post-ex-name">{e.name}</span>
+                <span className="post-ex-lead" aria-hidden />
+                <span className="post-ex-figs num">{formatFigures(e)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {post.note && <p className="post-note">{post.note}</p>}
 

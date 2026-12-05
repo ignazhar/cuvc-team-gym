@@ -2,7 +2,16 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { nameKey, openDb, WORKOUT_TYPES, type PostRow, type WorkoutType } from './db.ts';
+import {
+  nameKey,
+  openDb,
+  UNITS,
+  WORKOUT_TYPES,
+  type ExerciseRow,
+  type PostRow,
+  type Unit,
+  type WorkoutType,
+} from './db.ts';
 import {
   cleanName,
   cleanText,
@@ -24,6 +33,7 @@ const TEAM_CODE = process.env.TEAM_CODE?.trim() ?? '';
 
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 const MAX_BACKDATE_DAYS = 31;
+const MAX_EXERCISES = 30;
 
 mkdirSync(UPLOAD_DIR, { recursive: true });
 const db = openDb(path.join(DATA_DIR, 'team-gym.db'));
@@ -59,7 +69,9 @@ function requireTeam(req: Request, _res: Response, next: NextFunction) {
   next(new HttpError(401, 'Wrong team code'));
 }
 
-function toPublic(row: PostRow) {
+type Exercise = { name: string; sets: number | null; reps: number | null; amount: number | null; unit: Unit | null };
+
+function toPublic(row: PostRow, exercises: ExerciseRow[] = []) {
   return {
     id: row.id,
     name: row.name,
@@ -71,7 +83,58 @@ function toPublic(row: PostRow) {
     note: row.note,
     photoUrl: row.photo ? `/uploads/${row.photo}` : null,
     createdAt: row.created_at,
+    exercises: exercises.map(
+      (e): Exercise => ({ name: e.name, sets: e.sets, reps: e.reps, amount: e.amount, unit: e.unit }),
+    ),
   };
+}
+
+/** A whole number in [min, max], or null when left empty. */
+function optionalInt(v: unknown, min: number, max: number, what: string): number | null {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) throw new HttpError(400, `${what} must be between ${min} and ${max}`);
+  return n;
+}
+
+function parseExercises(v: unknown): Exercise[] {
+  if (v == null) return [];
+  if (!Array.isArray(v)) throw new HttpError(400, 'Invalid exercises');
+  if (v.length > MAX_EXERCISES) throw new HttpError(400, `Up to ${MAX_EXERCISES} exercises per workout`);
+  return v.map((raw) => {
+    const e = (raw ?? {}) as Record<string, unknown>;
+    const name = typeof e.name === 'string' ? cleanName(e.name) : '';
+    if (!name || name.length > 60) throw new HttpError(400, 'Each exercise needs a name (max 60 characters)');
+    const sets = optionalInt(e.sets, 1, 99, 'Sets');
+    const reps = optionalInt(e.reps, 1, 999, 'Reps');
+    let amount: number | null = null;
+    let unit: Unit | null = null;
+    if (e.amount != null && e.amount !== '') {
+      const a = Number(e.amount);
+      if (!Number.isFinite(a) || a <= 0 || a > 100_000) throw new HttpError(400, `Check the amount for ${name}`);
+      if (!UNITS.includes(e.unit as Unit)) throw new HttpError(400, `Pick a unit for ${name}`);
+      amount = Math.round(a * 100) / 100;
+      unit = e.unit as Unit;
+    }
+    return { name, sets, reps, amount, unit };
+  });
+}
+
+/** Exercises for a page of posts, keyed by post id, in their logged order. */
+function exercisesFor(postIds: string[]): Map<string, ExerciseRow[]> {
+  const byPost = new Map<string, ExerciseRow[]>();
+  if (!postIds.length) return byPost;
+  const rows = db
+    .prepare(
+      `SELECT * FROM exercises WHERE post_id IN (${postIds.map(() => '?').join(',')}) ORDER BY post_id, position`,
+    )
+    .all(...postIds) as ExerciseRow[];
+  for (const r of rows) {
+    let list = byPost.get(r.post_id);
+    if (!list) byPost.set(r.post_id, (list = []));
+    list.push(r);
+  }
+  return byPost;
 }
 
 /** The client resizes photos to JPEG before upload (which also strips EXIF/GPS). */
@@ -101,6 +164,31 @@ const stmt = {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
   byId: db.prepare('SELECT * FROM posts WHERE id = ?'),
+  insertExercise: db.prepare(
+    `INSERT INTO exercises (post_id, position, name, name_key, sets, reps, amount, unit)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ),
+  // Every exercise the team has logged, most logged first, each with its most used
+  // spelling (capitalised wins a tie) and unit, so the picker can suggest "Back squat" in kg.
+  exerciseNames: db.prepare(
+    `WITH spellings AS (
+       SELECT name_key, name,
+              ROW_NUMBER() OVER (
+                PARTITION BY name_key ORDER BY COUNT(*) DESC, name = lower(name), MAX(rowid) DESC
+              ) AS rn
+       FROM exercises GROUP BY name_key, name
+     ),
+     units AS (
+       SELECT name_key, unit, ROW_NUMBER() OVER (PARTITION BY name_key ORDER BY COUNT(*) DESC, MAX(rowid) DESC) AS rn
+       FROM exercises WHERE unit IS NOT NULL GROUP BY name_key, unit
+     )
+     SELECT s.name, u.unit
+     FROM (SELECT name_key, COUNT(*) AS n FROM exercises GROUP BY name_key) t
+     JOIN spellings s ON s.name_key = t.name_key AND s.rn = 1
+     LEFT JOIN units u ON u.name_key = t.name_key AND u.rn = 1
+     ORDER BY t.n DESC, s.name COLLATE NOCASE
+     LIMIT 300`,
+  ),
   delete: db.prepare('DELETE FROM posts WHERE id = ?'),
   // Each person is shown with the spelling they use most ("Sam K" over a one-off "sam k");
   // ties go to the most recent.
@@ -170,8 +258,9 @@ app.get('/api/posts', requireTeam, (req, res) => {
   const sql = `SELECT * FROM posts ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
                ORDER BY created_at DESC, id DESC LIMIT ?`;
   const rows = db.prepare(sql).all(...params, limit) as PostRow[];
+  const exercises = exercisesFor(rows.map((r) => r.id));
   res.json({
-    posts: rows.map(toPublic),
+    posts: rows.map((r) => toPublic(r, exercises.get(r.id))),
     nextBefore: rows.length === limit ? rows[rows.length - 1].created_at : null,
   });
 });
@@ -209,6 +298,7 @@ app.post('/api/posts', requireTeam, (req, res) => {
   }
 
   const note = typeof b.note === 'string' ? cleanText(b.note).trim().slice(0, 500) : '';
+  const exercises = parseExercises(b.exercises);
 
   newPosts.hit(clientIp(req));
   const id = randomUUID();
@@ -216,15 +306,25 @@ app.post('/api/posts', requireTeam, (req, res) => {
   const photo = b.photo ? savePhoto(b.photo, id) : null;
   const createdAt = new Date().toISOString();
 
+  db.exec('BEGIN');
   try {
     stmt.insert.run(id, name, nameKey(name), type, b.date, durationMin, distanceKm, note, photo, deleteToken, createdAt);
+    exercises.forEach((e, i) =>
+      stmt.insertExercise.run(id, i, e.name, nameKey(e.name), e.sets, e.reps, e.amount, e.unit),
+    );
+    db.exec('COMMIT');
   } catch (err) {
+    db.exec('ROLLBACK');
     removePhoto(photo);
     throw err;
   }
 
   const row = stmt.byId.get(id) as PostRow;
-  res.status(201).json({ post: toPublic(row), deleteToken });
+  res.status(201).json({ post: toPublic(row, exercisesFor([id]).get(id)), deleteToken });
+});
+
+app.get('/api/exercises', requireTeam, (_req, res) => {
+  res.json({ exercises: stmt.exerciseNames.all() as { name: string; unit: Unit | null }[] });
 });
 
 app.delete('/api/posts/:id', requireTeam, (req, res) => {

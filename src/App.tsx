@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError, type WorkoutType } from './api.ts';
+import { api, ApiError } from './api.ts';
 import { Feed } from './components/Feed.tsx';
 import { Leaderboard } from './components/Leaderboard.tsx';
 import { PostForm, type Prefill } from './components/PostForm.tsx';
@@ -60,7 +60,7 @@ export function App() {
       </header>
 
       <div className="mb-4">
-        <Timer onFinish={(type: WorkoutType, durationMin: number) => setForm({ type, durationMin })} />
+        <Timer onFinish={(type, durationMin, exercises) => setForm({ type, durationMin, exercises })} />
       </div>
 
       <SwipeTabs

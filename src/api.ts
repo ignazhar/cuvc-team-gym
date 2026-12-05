@@ -2,6 +2,18 @@ import { KEYS, load, save } from './lib/storage.ts';
 
 export type WorkoutType = 'gym' | 'run' | 'other';
 
+export const UNITS = ['kg', 'lbs', 'km', 'm', 'cm', 'min', 's'] as const;
+export type Unit = (typeof UNITS)[number];
+
+export type Exercise = {
+  name: string;
+  sets: number | null;
+  reps: number | null;
+  /** Weight, distance, time or height, in `unit`. */
+  amount: number | null;
+  unit: Unit | null;
+};
+
 export type Post = {
   id: string;
   name: string;
@@ -13,6 +25,7 @@ export type Post = {
   note: string;
   photoUrl: string | null;
   createdAt: string;
+  exercises: Exercise[];
 };
 
 export type LeaderboardRow = {
@@ -43,6 +56,7 @@ export type NewPost = {
   distanceKm?: number | null;
   note?: string;
   photo?: string | null; // JPEG data URL
+  exercises?: Exercise[];
 };
 
 export class ApiError extends Error {
@@ -108,6 +122,9 @@ export const api = {
     delete tokens[id];
     save(KEYS.deleteTokens, tokens);
   },
+
+  /** Exercise names the team has logged, most logged first, with their usual unit. */
+  exercises: () => request<{ exercises: { name: string; unit: Unit | null }[] }>('/api/exercises'),
 
   leaderboard: (opts: { from?: string; to?: string; today: string }) =>
     request<Leaderboard>(`/api/leaderboard${qs(opts)}`),

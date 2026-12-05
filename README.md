@@ -7,7 +7,8 @@ A small web app where the team logs workouts and competes on weekly and all-time
 </p>
 
 - **Log a workout:** your name, gym / run / other, minutes, date, and optionally distance for runs, a note and a photo as proof. On a phone, **Take photo** opens the camera straight away; **Choose photo** picks one from the library.
-- **Timer:** start a stopwatch when you begin. It survives closing the tab or locking your phone. **Finish** fills in the post form for you.
+- **Exercises:** tap **+ Add exercise** in the post form, or under the running timer as you go. Type a name and pick from suggestions (what the team logs most, then a starter list for volleyball S&C), then sets × reps and an amount in kg, lbs, km, m, cm, min or s. The feed lists them as "Back squat ⋯ 5 × 5 · 82.5 kg".
+- **Timer:** start a stopwatch when you begin. It survives closing the tab or locking your phone, and so do the exercises you add while it runs. **Finish** fills in the post form for you.
 - **Feed:** everyone's workouts, newest first. Tap a name to see only their posts.
 - **Rankings:** weekly (Mon–Sun, with ← → to browse past weeks) or all time. Rank by workouts, time or run km. Gold, silver and bronze medals mark the top three, and in the weekly view seven dots under each name show which days they trained. The team totals and streaks (days in a row with a workout) are shown too.
 - **Team activity:** a heatmap of the whole team's last 8 weeks, one square per day, darker the more workouts were logged. Hover or tap a day for its count; tap a week to open its rankings.
@@ -74,7 +75,7 @@ React 19 + Vite + Tailwind 4 frontend. The backend is Express 5 with Node's buil
 ## Ideas for later
 
 - Profiles / login (replaces the name field and makes deletes work across devices)
-- Exercise and weight tracking per gym session
+- Personal bests per exercise (heaviest squat, highest box jump)
 - Reactions / comments on posts
 - A challenge window (e.g. "Christmas break: Dec 15 – Jan 10") with its own leaderboard
 - Points system (e.g. weighting runs vs. gym), weekly winner announcements

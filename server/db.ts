@@ -3,6 +3,21 @@ import { DatabaseSync } from 'node:sqlite';
 export const WORKOUT_TYPES = ['gym', 'run', 'other'] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
+/** Units an exercise's amount can be in. Append only: stored rows keep their unit. */
+export const UNITS = ['kg', 'lbs', 'km', 'm', 'cm', 'min', 's'] as const;
+export type Unit = (typeof UNITS)[number];
+
+export type ExerciseRow = {
+  post_id: string;
+  position: number; // order within the post, from 0
+  name: string;
+  name_key: string;
+  sets: number | null;
+  reps: number | null;
+  amount: number | null; // weight, distance, time or height, in `unit`
+  unit: Unit | null;
+};
+
 export type PostRow = {
   id: string;
   name: string;
@@ -34,11 +49,23 @@ const MIGRATIONS = [
    );
    CREATE INDEX posts_created   ON posts (created_at DESC);
    CREATE INDEX posts_name_date ON posts (name_key, date);`,
+  `CREATE TABLE exercises (
+     post_id  TEXT NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+     position INTEGER NOT NULL,
+     name     TEXT NOT NULL,
+     name_key TEXT NOT NULL,
+     sets     INTEGER,
+     reps     INTEGER,
+     amount   REAL,
+     unit     TEXT,
+     PRIMARY KEY (post_id, position)
+   );
+   CREATE INDEX exercises_name ON exercises (name_key);`,
 ];
 
 export function openDb(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
 
   const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
   for (let v = user_version; v < MIGRATIONS.length; v++) {

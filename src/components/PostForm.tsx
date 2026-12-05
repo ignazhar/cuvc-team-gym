@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type Post, type WorkoutType } from '../api.ts';
 import { addDays, todayISO } from '../lib/dates.ts';
+import { toExercises, type Draft } from '../lib/exercises.ts';
 import { photoToJpeg } from '../lib/image.ts';
 import { KEYS, load, save } from '../lib/storage.ts';
+import { ExerciseList } from './Exercises.tsx';
 import { Segmented, TYPE_LABEL } from './ui.tsx';
 
-export type Prefill = { type?: WorkoutType; durationMin?: number };
+export type Prefill = { type?: WorkoutType; durationMin?: number; exercises?: Draft[] };
 
 const QUICK_MINUTES = [30, 45, 60, 90];
 
@@ -23,6 +25,7 @@ export function PostForm({
   const [date, setDate] = useState(todayISO());
   const [minutes, setMinutes] = useState(prefill.durationMin ? String(Math.min(prefill.durationMin, 600)) : '');
   const [km, setKm] = useState('');
+  const [exercises, setExercises] = useState<Draft[]>(prefill.exercises ?? []);
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -64,6 +67,8 @@ export function PostForm({
     const durationMin = Math.round(Number(minutes));
     if (!name.trim()) return setError('Enter your name');
     if (!durationMin || durationMin < 1) return setError('How long was it? Enter minutes');
+    const done = toExercises(exercises);
+    if (typeof done === 'string') return setError(done);
     setSubmitting(true);
     try {
       const post = await api.createPost({
@@ -74,6 +79,7 @@ export function PostForm({
         distanceKm: type === 'run' && km ? Number(km.replace(',', '.')) : null,
         note,
         photo,
+        exercises: done,
       });
       save(KEYS.name, name.trim());
       onPosted(post);
@@ -182,6 +188,13 @@ export function PostForm({
               />
             </label>
           )}
+
+          <div>
+            <span className="field-label">
+              Exercises <span className="muted font-normal">optional</span>
+            </span>
+            <ExerciseList value={exercises} onChange={setExercises} />
+          </div>
 
           <label className="block">
             <span className="field-label">
