@@ -115,16 +115,6 @@ export function Leaderboard({
 
   return (
     <section className="mt-4 space-y-4" aria-label="Rankings">
-      <Heatmap
-        today={today}
-        refreshKey={refreshKey}
-        selectedWeek={period === 'week' ? week : null}
-        onWeek={(monday) => {
-          setPeriod('week');
-          setWeek(monday);
-        }}
-      />
-
       <Segmented
         label="Period"
         value={period}
@@ -242,6 +232,16 @@ export function Leaderboard({
         ))}
       </ol>
       {board && !error && visible.length === 0 && <State kind="empty" title={emptyTitle} />}
+
+      <Heatmap
+        today={today}
+        refreshKey={refreshKey}
+        selectedWeek={period === 'week' ? week : null}
+        onWeek={(monday) => {
+          setPeriod('week');
+          setWeek(monday);
+        }}
+      />
     </section>
   );
 }
