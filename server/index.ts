@@ -1,0 +1,288 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { nameKey, openDb, WORKOUT_TYPES, type PostRow, type WorkoutType } from './db.ts';
+import { addDays, bestStreak, currentStreak, isIsoDate } from './stats.ts';
+
+// API_PORT wins so the dev server's PORT (meant for Vite) doesn't leak in; hosts set PORT.
+const PORT = Number(process.env.API_PORT ?? process.env.PORT ?? 3001);
+const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data');
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const DIST_DIR = path.resolve('dist');
+// Optional shared password. When set, every API call must send it in `x-team-code`.
+const TEAM_CODE = process.env.TEAM_CODE?.trim() ?? '';
+
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+const MAX_BACKDATE_DAYS = 31;
+
+mkdirSync(UPLOAD_DIR, { recursive: true });
+const db = openDb(path.join(DATA_DIR, 'team-gym.db'));
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+}
+
+function query(req: Request, key: string): string | undefined {
+  const v = req.query[key];
+  return typeof v === 'string' && v !== '' ? v : undefined;
+}
+
+function requireTeam(req: Request, _res: Response, next: NextFunction) {
+  if (!TEAM_CODE || safeEqual(req.get('x-team-code') ?? '', TEAM_CODE)) return next();
+  next(new HttpError(401, 'Wrong team code'));
+}
+
+function toPublic(row: PostRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    nameKey: row.name_key,
+    type: row.type,
+    date: row.date,
+    durationMin: row.duration_min,
+    distanceKm: row.distance_km,
+    note: row.note,
+    photoUrl: row.photo ? `/uploads/${row.photo}` : null,
+    createdAt: row.created_at,
+  };
+}
+
+/** The client resizes photos to JPEG before upload (which also strips EXIF/GPS). */
+function savePhoto(dataUrl: unknown, id: string): string {
+  const match = typeof dataUrl === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new HttpError(400, 'Photo must be a JPEG image');
+  const buf = Buffer.from(match[1], 'base64');
+  if (buf.length > MAX_PHOTO_BYTES) throw new HttpError(413, 'Photo is too large');
+  if (buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new HttpError(400, 'Photo must be a JPEG image');
+  const file = `${id}.jpg`;
+  writeFileSync(path.join(UPLOAD_DIR, file), buf);
+  return file;
+}
+
+function removePhoto(file: string | null) {
+  if (!file) return;
+  try {
+    unlinkSync(path.join(UPLOAD_DIR, file));
+  } catch {
+    // already gone
+  }
+}
+
+const stmt = {
+  insert: db.prepare(
+    `INSERT INTO posts (id, name, name_key, type, date, duration_min, distance_km, note, photo, delete_token, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ),
+  byId: db.prepare('SELECT * FROM posts WHERE id = ?'),
+  delete: db.prepare('DELETE FROM posts WHERE id = ?'),
+  // Each person is shown with the spelling they use most ("Sam K" over a one-off "sam k");
+  // ties go to the most recent.
+  displayNames: db.prepare(
+    `SELECT name_key, name FROM (
+       SELECT name_key, name,
+              ROW_NUMBER() OVER (PARTITION BY name_key ORDER BY COUNT(*) DESC, MAX(created_at) DESC) AS rn
+       FROM posts GROUP BY name_key, name
+     )
+     WHERE rn = 1
+     ORDER BY name COLLATE NOCASE`,
+  ),
+  totals: db.prepare(
+    `SELECT name_key,
+            COUNT(*)                     AS workouts,
+            COUNT(DISTINCT date)         AS active_days,
+            SUM(duration_min)            AS minutes,
+            COALESCE(SUM(distance_km),0) AS km
+     FROM posts WHERE date >= ? AND date <= ?
+     GROUP BY name_key`,
+  ),
+  allDates: db.prepare('SELECT DISTINCT name_key, date FROM posts'),
+};
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '8mb' }));
+
+app.get('/api/config', (_req, res) => {
+  res.json({ requiresCode: TEAM_CODE !== '' });
+});
+
+app.get('/api/auth-check', requireTeam, (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.get('/api/names', requireTeam, (_req, res) => {
+  const rows = stmt.displayNames.all() as { name: string }[];
+  res.json({ names: rows.map((r) => r.name) });
+});
+
+app.get('/api/posts', requireTeam, (req, res) => {
+  const limit = Math.min(Math.max(Number(query(req, 'limit')) || 20, 1), 50);
+  const before = query(req, 'before');
+  const who = query(req, 'name');
+
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (before) {
+    where.push('created_at < ?');
+    params.push(before);
+  }
+  if (who) {
+    where.push('name_key = ?');
+    params.push(nameKey(who));
+  }
+  const sql = `SELECT * FROM posts ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+               ORDER BY created_at DESC, id DESC LIMIT ?`;
+  const rows = db.prepare(sql).all(...params, limit) as PostRow[];
+  res.json({
+    posts: rows.map(toPublic),
+    nextBefore: rows.length === limit ? rows[rows.length - 1].created_at : null,
+  });
+});
+
+app.post('/api/posts', requireTeam, (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+
+  const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '';
+  if (!name || name.length > 40) throw new HttpError(400, 'Enter your name (max 40 characters)');
+
+  if (!WORKOUT_TYPES.includes(b.type as WorkoutType)) throw new HttpError(400, 'Pick gym, run or other');
+  const type = b.type as WorkoutType;
+
+  const serverToday = new Date().toISOString().slice(0, 10);
+  if (!isIsoDate(b.date)) throw new HttpError(400, 'Invalid date');
+  // +1 day of slack because the poster's local date can be ahead of UTC.
+  if (b.date > addDays(serverToday, 1)) throw new HttpError(400, "Can't log a workout in the future");
+  if (b.date < addDays(serverToday, -MAX_BACKDATE_DAYS)) {
+    throw new HttpError(400, `Workouts can only be logged up to ${MAX_BACKDATE_DAYS} days back`);
+  }
+
+  const durationMin = Number(b.durationMin);
+  if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 600) {
+    throw new HttpError(400, 'Duration must be between 1 and 600 minutes');
+  }
+
+  let distanceKm: number | null = null;
+  if (type === 'run' && b.distanceKm != null && b.distanceKm !== '') {
+    const d = Number(b.distanceKm);
+    if (!Number.isFinite(d) || d <= 0 || d > 200) throw new HttpError(400, 'Distance must be between 0 and 200 km');
+    distanceKm = Math.round(d * 100) / 100;
+  }
+
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : '';
+
+  const id = randomUUID();
+  const deleteToken = randomBytes(18).toString('base64url');
+  const photo = b.photo ? savePhoto(b.photo, id) : null;
+  const createdAt = new Date().toISOString();
+
+  try {
+    stmt.insert.run(id, name, nameKey(name), type, b.date, durationMin, distanceKm, note, photo, deleteToken, createdAt);
+  } catch (err) {
+    removePhoto(photo);
+    throw err;
+  }
+
+  const row = stmt.byId.get(id) as PostRow;
+  res.status(201).json({ post: toPublic(row), deleteToken });
+});
+
+app.delete('/api/posts/:id', requireTeam, (req, res) => {
+  const row = stmt.byId.get(String(req.params.id)) as PostRow | undefined;
+  if (!row) throw new HttpError(404, 'Post not found');
+  if (!safeEqual(req.get('x-delete-token') ?? '', row.delete_token)) {
+    throw new HttpError(403, 'You can only delete posts made from this device');
+  }
+  stmt.delete.run(row.id);
+  removePhoto(row.photo);
+  res.status(204).end();
+});
+
+app.get('/api/leaderboard', requireTeam, (req, res) => {
+  const from = query(req, 'from') ?? '0000-01-01';
+  const to = query(req, 'to') ?? '9999-12-31';
+  const todayParam = query(req, 'today');
+  const today = isIsoDate(todayParam) ? todayParam : new Date().toISOString().slice(0, 10);
+
+  const names = new Map(
+    (stmt.displayNames.all() as { name_key: string; name: string }[]).map((r) => [r.name_key, r.name]),
+  );
+
+  const datesByPerson = new Map<string, Set<string>>();
+  for (const r of stmt.allDates.all() as { name_key: string; date: string }[]) {
+    let set = datesByPerson.get(r.name_key);
+    if (!set) datesByPerson.set(r.name_key, (set = new Set()));
+    set.add(r.date);
+  }
+
+  type TotalsRow = { name_key: string; workouts: number; active_days: number; minutes: number; km: number };
+  const rows = (stmt.totals.all(from, to) as TotalsRow[]).map((r) => {
+    const dates = datesByPerson.get(r.name_key) ?? new Set<string>();
+    return {
+      nameKey: r.name_key,
+      name: names.get(r.name_key) ?? r.name_key,
+      workouts: r.workouts,
+      activeDays: r.active_days,
+      minutes: r.minutes,
+      km: Math.round(r.km * 100) / 100,
+      streak: currentStreak(dates, today),
+      bestStreak: bestStreak(dates),
+    };
+  });
+
+  const totals = rows.reduce(
+    (t, r) => ({
+      people: t.people + 1,
+      workouts: t.workouts + r.workouts,
+      minutes: t.minutes + r.minutes,
+      km: Math.round((t.km + r.km) * 100) / 100,
+    }),
+    { people: 0, workouts: 0, minutes: 0, km: 0 },
+  );
+
+  res.json({ rows, totals });
+});
+
+app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
+
+if (existsSync(DIST_DIR)) app.use(express.static(DIST_DIR));
+
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
+  const type = (err as { type?: string } | null)?.type;
+  if (type === 'entity.too.large') {
+    res.status(413).json({ error: 'Photo is too large' });
+    return;
+  }
+  if (type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid request body' });
+    return;
+  }
+  const status = (err as { status?: number } | null)?.status;
+  if (status === 404) {
+    res.status(404).end();
+    return;
+  }
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong' });
+});
+
+app.listen(PORT, (err?: Error) => {
+  if (err) throw err;
+  console.log(`team-gym API on http://localhost:${PORT}${TEAM_CODE ? ' (team code required)' : ''}`);
+});

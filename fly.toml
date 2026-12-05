@@ -1,0 +1,38 @@
+# Fly.io deploy config. The app runs on ONE machine with ONE volume, because the
+# SQLite database and photos live on that volume. Always deploy with `--ha=false`
+# so Fly doesn't start a second machine with its own, separate (empty) volume.
+
+app = "cuvc-gym"
+primary_region = "lhr" # London, closest to Cambridge
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  DATA_DIR = "/data"
+  PORT = "3000"
+
+# Holds team-gym.db and uploads/. Fly snapshots volumes daily (kept 5 days).
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Sleep when nobody is using it, wake on the next request (~1-2s).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/config"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

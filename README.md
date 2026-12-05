@@ -1,1 +1,68 @@
-# cuvc-team-gym
+# CUVC training log
+
+A small web app where the team logs workouts and competes on weekly and all-time rankings. Built for the Christmas break, but it works any time.
+
+- **Log a workout:** your name, gym / run / other, minutes, date, and optionally distance for runs, a note and a photo as proof.
+- **Timer:** start a stopwatch when you begin. It survives closing the tab or locking your phone. **Finish** fills in the post form for you.
+- **Feed:** everyone's workouts, newest first. Tap a name to see only their posts.
+- **Rankings:** weekly (Mon–Sun, with ← → to browse past weeks) or all time. Rank by workouts, time or run km. The team totals and 🔥 streaks (days in a row with a workout) are shown too.
+
+There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. You can delete posts made from your own device.
+
+Photos are resized in the browser to ≤1600px JPEG before upload. That keeps them small and strips EXIF data, including GPS location.
+
+## Run locally
+
+Requires Node 22.18+.
+
+```bash
+npm install
+npm run dev        # web on http://localhost:5180, API on :3001
+```
+
+## Production
+
+```bash
+npm run build
+npm start          # serves the app and API on $PORT (default 3001)
+```
+
+Or with Docker. Mount a volume at `/data`, which holds the SQLite database and photos:
+
+```bash
+docker build -t team-gym .
+docker run -p 3000:3000 -v team-gym-data:/data -e TEAM_CODE=changeme team-gym
+```
+
+| Env var     | Default | Purpose |
+|-------------|---------|---------|
+| `PORT`      | `3001`  | Port to listen on (`API_PORT` takes precedence, used in dev) |
+| `DATA_DIR`  | `./data`| Where `team-gym.db` and `uploads/` live. **Back this up.** |
+| `TEAM_CODE` | unset   | If set, people must enter this code once before they can see or post anything. Set it on any public deployment. |
+
+### Live deployment (Fly.io)
+
+The live app is **https://cuvc-gym.fly.dev**. It runs as Fly app `cuvc-gym` in London (`lhr`), configured by [fly.toml](fly.toml). It has one machine and one 1 GB volume named `data` mounted at `/data`. Fly snapshots the volume daily and keeps 5 days of snapshots. The machine sleeps when idle and wakes on the next request.
+
+```bash
+fly deploy --ha=false                  # ship the current folder (Fly builds the image remotely)
+fly secrets set TEAM_CODE=new-code     # change the team code (restarts the app)
+fly logs                               # live server logs
+fly volumes snapshots list <vol-id>    # see backups; get the id from `fly volumes list`
+fly ssh console                        # shell on the server; data is in /data
+```
+
+**Always pass `--ha=false`.** SQLite and the photos live on a single volume, so a second machine would get its own empty volume and the data would split between the two.
+
+## Stack
+
+React 19 + Vite + Tailwind 4 frontend. The backend is Express 5 with Node's built-in `node:sqlite`, so there are no native dependencies. Node runs the TypeScript directly, with no build step for the server. The schema lives in `server/db.ts` as an append-only list of migrations.
+
+## Ideas for later
+
+- Profiles / login (replaces the name field and makes deletes work across devices)
+- Exercise and weight tracking per gym session
+- Reactions / comments on posts
+- A challenge window (e.g. "Christmas break: Dec 15 – Jan 10") with its own leaderboard
+- Points system (e.g. weighting runs vs. gym), weekly winner announcements
+- Strava import for runs
