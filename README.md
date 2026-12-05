@@ -38,7 +38,7 @@ docker run -p 3000:3000 -v team-gym-data:/data -e TEAM_CODE=changeme team-gym
 |-------------|---------|---------|
 | `PORT`      | `3001`  | Port to listen on (`API_PORT` takes precedence, used in dev) |
 | `DATA_DIR`  | `./data`| Where `team-gym.db` and `uploads/` live. **Back this up.** |
-| `TEAM_CODE` | unset   | If set, people must enter this code once before they can see or post anything. Set it on any public deployment. |
+| `TEAM_CODE` | unset   | If set, people must enter this code once before they can see or post anything, photos included. Set it on any public deployment, and make it long: after 20 wrong codes in 15 minutes an address is locked out for the rest of that window. |
 
 ### Live deployment (Fly.io)
 

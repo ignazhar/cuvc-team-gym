@@ -1,8 +1,17 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { nameKey, openDb, WORKOUT_TYPES, type PostRow, type WorkoutType } from './db.ts';
+import {
+  cleanName,
+  cleanText,
+  clientIp,
+  rateLimit,
+  safeEqual,
+  securityHeaders,
+  teamCookie,
+} from './security.ts';
 import { addDays, bestStreak, currentStreak, isIsoDate } from './stats.ts';
 
 // API_PORT wins so the dev server's PORT (meant for Vite) doesn't leak in; hosts set PORT.
@@ -18,6 +27,11 @@ const MAX_BACKDATE_DAYS = 31;
 
 mkdirSync(UPLOAD_DIR, { recursive: true });
 const db = openDb(path.join(DATA_DIR, 'team-gym.db'));
+const photoCookie = TEAM_CODE ? teamCookie(DATA_DIR, TEAM_CODE) : null;
+
+// Per IP. Generous, since a whole team can share one wifi address after training.
+const wrongCodes = rateLimit(20, 15 * 60_000);
+const newPosts = rateLimit(60, 60 * 60_000);
 
 class HttpError extends Error {
   status: number;
@@ -27,19 +41,21 @@ class HttpError extends Error {
   }
 }
 
-function safeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ab.length === bb.length && timingSafeEqual(ab, bb);
-}
-
 function query(req: Request, key: string): string | undefined {
   const v = req.query[key];
   return typeof v === 'string' && v !== '' ? v : undefined;
 }
 
 function requireTeam(req: Request, _res: Response, next: NextFunction) {
-  if (!TEAM_CODE || safeEqual(req.get('x-team-code') ?? '', TEAM_CODE)) return next();
+  if (!TEAM_CODE) return next();
+  // Lock out guessing: after too many wrong codes, even the right one waits.
+  const ip = clientIp(req);
+  const wait = wrongCodes.blockedFor(ip);
+  if (wait) return next(new HttpError(429, `Too many wrong codes. Try again in ${Math.ceil(wait / 60)} min.`));
+  const code = req.get('x-team-code') ?? '';
+  if (safeEqual(code, TEAM_CODE)) return next();
+  // A phone that has no code yet isn't guessing; only wrong codes count.
+  if (code) wrongCodes.hit(ip);
   next(new HttpError(401, 'Wrong team code'));
 }
 
@@ -116,13 +132,17 @@ const stmt = {
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '8mb' }));
+app.use(securityHeaders);
+// A 4 MB photo is ~5.4 MB as base64.
+app.use(express.json({ limit: '6mb' }));
 
 app.get('/api/config', (_req, res) => {
   res.json({ requiresCode: TEAM_CODE !== '' });
 });
 
+// The app calls this on every load, which keeps the photo cookie fresh.
 app.get('/api/auth-check', requireTeam, (_req, res) => {
+  photoCookie?.set(res);
   res.json({ ok: true });
 });
 
@@ -156,9 +176,12 @@ app.get('/api/posts', requireTeam, (req, res) => {
 });
 
 app.post('/api/posts', requireTeam, (req, res) => {
+  const wait = newPosts.blockedFor(clientIp(req));
+  if (wait) throw new HttpError(429, `Too many posts. Try again in ${Math.ceil(wait / 60)} min.`);
+
   const b = (req.body ?? {}) as Record<string, unknown>;
 
-  const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '';
+  const name = typeof b.name === 'string' ? cleanName(b.name) : '';
   if (!name || name.length > 40) throw new HttpError(400, 'Enter your name (max 40 characters)');
 
   if (!WORKOUT_TYPES.includes(b.type as WorkoutType)) throw new HttpError(400, 'Pick gym, run or other');
@@ -184,8 +207,9 @@ app.post('/api/posts', requireTeam, (req, res) => {
     distanceKm = Math.round(d * 100) / 100;
   }
 
-  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : '';
+  const note = typeof b.note === 'string' ? cleanText(b.note).trim().slice(0, 500) : '';
 
+  newPosts.hit(clientIp(req));
   const id = randomUUID();
   const deleteToken = randomBytes(18).toString('base64url');
   const photo = b.photo ? savePhoto(b.photo, id) : null;
@@ -268,7 +292,15 @@ app.get('/api/activity', requireTeam, (req, res) => {
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
-app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
+app.use(
+  '/uploads',
+  (req, _res, next) => next(!photoCookie || photoCookie.valid(req) ? undefined : new HttpError(401, 'Wrong team code')),
+  express.static(UPLOAD_DIR, {
+    fallthrough: false,
+    // Private: only phones with the team code may keep a copy.
+    setHeaders: (res) => res.set('Cache-Control', 'private, max-age=2592000, immutable'),
+  }),
+);
 
 if (existsSync(DIST_DIR)) app.use(express.static(DIST_DIR));
 

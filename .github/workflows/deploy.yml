@@ -13,11 +13,17 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+# The jobs only read the repo; the deploy token is the only secret they need.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -31,7 +37,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+        with:
+          persist-credentials: false
+      # Pinned to a commit: a third-party action runs next to the deploy token.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
       # --ha=false keeps it to one machine: the database and photos live on one volume.
       - run: flyctl deploy --remote-only --ha=false
         env:
