@@ -4,8 +4,8 @@ import { Feed } from './components/Feed.tsx';
 import { Leaderboard } from './components/Leaderboard.tsx';
 import { PostForm, type Prefill } from './components/PostForm.tsx';
 import { Settings } from './components/Settings.tsx';
+import { SwipeTabs } from './components/SwipeTabs.tsx';
 import { Timer } from './components/Timer.tsx';
-import { Tabs } from './components/ui.tsx';
 import { KEYS, load, save } from './lib/storage.ts';
 import { applyLook, initialLook, type LookId } from './looks.ts';
 
@@ -63,7 +63,7 @@ export function App() {
         <Timer onFinish={(type: WorkoutType, durationMin: number) => setForm({ type, durationMin })} />
       </div>
 
-      <Tabs
+      <SwipeTabs
         value={tab}
         onChange={setTab}
         options={[
@@ -71,19 +71,19 @@ export function App() {
           { value: 'rankings', label: 'Rankings' },
           { value: 'settings', label: 'Settings' },
         ]}
-      />
-
-      {tab === 'feed' && <Feed refreshKey={refreshKey} person={person} onPerson={showPerson} />}
-      {tab === 'rankings' && <Leaderboard refreshKey={refreshKey} onPerson={showPerson} />}
-      {tab === 'settings' && (
-        <Settings
-          look={look}
-          onLook={(id) => {
-            applyLook(id);
-            setLook(id);
-          }}
-        />
-      )}
+      >
+        {tab === 'feed' && <Feed refreshKey={refreshKey} person={person} onPerson={showPerson} />}
+        {tab === 'rankings' && <Leaderboard refreshKey={refreshKey} onPerson={showPerson} />}
+        {tab === 'settings' && (
+          <Settings
+            look={look}
+            onLook={(id) => {
+              applyLook(id);
+              setLook(id);
+            }}
+          />
+        )}
+      </SwipeTabs>
 
       <div className="dock px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button type="button" onClick={() => setForm({})} className="btn btn-primary btn-lg mx-auto flex w-full max-w-xl">
