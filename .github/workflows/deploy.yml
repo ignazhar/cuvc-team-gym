@@ -1,0 +1,38 @@
+# Ships every push to master to https://cuvc-gym.fly.dev.
+# Needs the repo secret FLY_API_TOKEN: a deploy token from
+# `fly tokens create deploy -a cuvc-gym`.
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch: # "Run workflow" button on the Actions tab
+
+# One deploy at a time; a newer push waits rather than racing the current one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      # --ha=false keeps it to one machine: the database and photos live on one volume.
+      - run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

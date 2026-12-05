@@ -44,8 +44,10 @@ docker run -p 3000:3000 -v team-gym-data:/data -e TEAM_CODE=changeme team-gym
 
 The live app is **https://cuvc-gym.fly.dev**. It runs as Fly app `cuvc-gym` in London (`lhr`), configured by [fly.toml](fly.toml). It has one machine and one 1 GB volume named `data` mounted at `/data`. Fly snapshots the volume daily and keeps 5 days of snapshots. The machine sleeps when idle and wakes on the next request.
 
+**Deploys are automatic.** Every push to `master` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml). It typechecks and builds, and if both pass, it deploys to Fly. Progress shows on the repo's Actions tab. A failed check means nothing ships. The workflow needs the repo secret `FLY_API_TOKEN`, which is a deploy token made with `fly tokens create deploy -a cuvc-gym`. To redeploy without pushing, use **Run workflow** on the Actions tab.
+
 ```bash
-fly deploy --ha=false                  # ship the current folder (Fly builds the image remotely)
+fly deploy --ha=false                  # manual deploy of the current folder, uncommitted changes included
 fly secrets set TEAM_CODE=new-code     # change the team code (restarts the app)
 fly logs                               # live server logs
 fly volumes snapshots list <vol-id>    # see backups; get the id from `fly volumes list`
