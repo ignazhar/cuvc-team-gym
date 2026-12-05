@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api, type Leaderboard as Board, type LeaderboardRow } from '../api.ts';
 import { addDays, formatMinutes, formatWeek, todayISO, weekStart } from '../lib/dates.ts';
+import { Heatmap } from './Heatmap.tsx';
 import { initials, Segmented, State } from './ui.tsx';
 
 type Period = 'week' | 'all';
@@ -25,6 +26,21 @@ function compare(m: Metric) {
     for (const k of order) if (b[k] !== a[k]) return b[k] - a[k];
     return a.name.localeCompare(b.name);
   };
+}
+
+const MEDALS = ['Gold', 'Silver', 'Bronze'] as const;
+
+/** A medal on a ribbon for the top three. Fixed metal colours, so it reads the same in every look. */
+function Medal({ place }: { place: number }) {
+  const name = MEDALS[place - 1];
+  return (
+    <svg className={`medal medal-${name.toLowerCase()}`} viewBox="0 0 20 24" role="img" aria-label={`${name} medal`}>
+      <path className="medal-strap medal-strap-back" d="M16.5 0h-5l-4 10h5z" />
+      <path className="medal-strap" d="M3.5 0h5l4 10h-5z" />
+      <circle className="medal-disc" cx="10" cy="15.5" r="7.25" />
+      <circle className="medal-ring" cx="10" cy="15.5" r="4.6" />
+    </svg>
+  );
 }
 
 export function Leaderboard({
@@ -73,6 +89,8 @@ export function Leaderboard({
 
   return (
     <section className="mt-4 space-y-4" aria-label="Rankings">
+      <Heatmap today={today} refreshKey={refreshKey} selectedWeek={period === 'week' ? week : null} />
+
       <Segmented
         label="Period"
         value={period}
@@ -165,7 +183,10 @@ export function Leaderboard({
                 {initials(r.name)}
               </span>
               <span className="board-main">
-                <span className="board-name">{r.name}</span>
+                <span className="board-name">
+                  <span className="board-name-text">{r.name}</span>
+                  {i < 3 && <Medal place={i + 1} />}
+                </span>
                 <span className="board-sub">
                   {r.workouts} workout{r.workouts === 1 ? '' : 's'} · {formatMinutes(r.minutes)}
                   {r.km > 0 && ` · ${r.km} km`}

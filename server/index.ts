@@ -107,6 +107,11 @@ const stmt = {
      GROUP BY name_key`,
   ),
   allDates: db.prepare('SELECT DISTINCT name_key, date FROM posts'),
+  activity: db.prepare(
+    `SELECT date, COUNT(*) AS workouts, COUNT(DISTINCT name_key) AS people
+     FROM posts WHERE date >= ? AND date <= ?
+     GROUP BY date ORDER BY date`,
+  ),
 };
 
 const app = express();
@@ -251,6 +256,14 @@ app.get('/api/leaderboard', requireTeam, (req, res) => {
   );
 
   res.json({ rows, totals });
+});
+
+// Whole-team workouts per day, for the activity heatmap.
+app.get('/api/activity', requireTeam, (req, res) => {
+  const from = query(req, 'from');
+  const to = query(req, 'to');
+  if (!isIsoDate(from) || !isIsoDate(to) || from > to) throw new HttpError(400, 'Invalid date range');
+  res.json({ days: stmt.activity.all(from, to) });
 });
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));

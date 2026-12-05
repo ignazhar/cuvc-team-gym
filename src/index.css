@@ -20,6 +20,7 @@ html[data-look='boathouse'] {
   --accent: #85b09a;
   --accent-ink: #0d241c;
   --accent-text: #3b6b54;
+  --heat-from: color-mix(in oklab, var(--accent) 70%, var(--bg));
   --highlight: #dde9e1;
   --danger: #a3302a;
   --font-body: 'Source Sans 3 Variable', system-ui, sans-serif;
@@ -39,6 +40,7 @@ html[data-look='scoreboard'] {
   --accent: #8eebd8;
   --accent-ink: #133844;
   --accent-text: #00807b;
+  --heat-from: var(--accent);
   --highlight: #d1f9f1;
   --danger: #b42318;
   --bar-bg: #133844;
@@ -59,6 +61,7 @@ html[data-look='logbook'] {
   --accent: #8eebd8;
   --accent-ink: #1a1a1a;
   --accent-text: #0b6f69;
+  --heat-from: var(--accent);
   --highlight: #9ee9d9;
   --danger: #b42318;
   --font-body: 'IBM Plex Mono', ui-monospace, monospace;
@@ -77,6 +80,7 @@ html[data-look='logbook'] {
     --accent: #85b09a;
     --accent-ink: #0d1f19;
     --accent-text: #a6cbb7;
+    --heat-from: initial;
     --highlight: #1d3330;
     --danger: #f0857d;
   }
@@ -89,6 +93,7 @@ html[data-look='logbook'] {
     --accent: #8eebd8;
     --accent-ink: #0b2028;
     --accent-text: #8eebd8;
+    --heat-from: initial;
     --highlight: #173f48;
     --danger: #ff8a80;
     --bar-bg: #133844;
@@ -102,6 +107,7 @@ html[data-look='logbook'] {
     --accent: #8eebd8;
     --accent-ink: #0b1513;
     --accent-text: #8eebd8;
+    --heat-from: initial;
     --highlight: #1f5049;
     --danger: #ff8a80;
   }
@@ -610,7 +616,7 @@ html[data-look='logbook'] {
     border-bottom: 1px solid var(--line);
     text-align: left;
   }
-  .board-row:hover .board-name {
+  .board-row:hover .board-name-text {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -619,13 +625,190 @@ html[data-look='logbook'] {
     min-width: 0;
   }
   .board-name {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
     font-family: var(--font-display);
     font-size: 1.2rem;
     font-weight: 600;
+  }
+  /* Long names truncate; the medal after them stays in view. */
+  .board-name-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Gold, silver, bronze: real metal colours rather than theme tokens, with a dark rim
+     so they hold up on light pages, dark pages and the accent-filled first row. */
+  .medal {
+    flex-shrink: 0;
+    width: auto;
+    height: 1.1em;
+    overflow: visible;
+  }
+  .medal-gold {
+    --metal: #f4c430;
+    --metal-light: #fff0a8;
+    --metal-dark: #9a6b00;
+    --strap: #2f6fd0;
+  }
+  .medal-silver {
+    --metal: #c9d0d6;
+    --metal-light: #ffffff;
+    --metal-dark: #6b757e;
+    --strap: #2f6fd0;
+  }
+  .medal-bronze {
+    --metal: #d08a4e;
+    --metal-light: #f6c9a0;
+    --metal-dark: #7a4419;
+    --strap: #2f6fd0;
+  }
+  .medal-strap {
+    fill: var(--strap);
+    stroke: color-mix(in oklab, var(--strap), #000 45%);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .medal-strap-back {
+    fill: color-mix(in oklab, var(--strap), #000 25%);
+  }
+  .medal-disc {
+    fill: var(--metal);
+    stroke: var(--metal-dark);
+    stroke-width: 1.5;
+  }
+  .medal-ring {
+    fill: none;
+    stroke: var(--metal-light);
+    stroke-width: 1.25;
+    opacity: 0.85;
+  }
+
+  /* team activity heatmap (GitHub-style: weeks across, Monday at the top) */
+  .heat {
+    --cell: 11px;
+    --gap: 3px;
+    /* One hue, evenly stepped from --heat-from (quiet day) to --heat-to (busiest day).
+       Rest days recede toward the page; busier days step away from it, darker on light
+       pages and brighter on dark ones. Looks whose accent is too pale for that on a
+       light page set --heat-from / --heat-to in their tokens. */
+    --heat-0: color-mix(in oklab, var(--line) 65%, var(--bg));
+    --heat-1: var(--heat-from, color-mix(in oklab, var(--accent) 45%, var(--bg)));
+    --heat-4: var(--heat-to, var(--accent-text));
+    --heat-2: color-mix(in oklab, var(--heat-1) 67%, var(--heat-4));
+    --heat-3: color-mix(in oklab, var(--heat-1) 33%, var(--heat-4));
+    margin: 0;
+  }
+  .heat-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .heat-head .label {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .heat-readout {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .heat-readout.error {
+    color: var(--danger);
+  }
+  .heat-body {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .heat-days,
+  .heat-month,
+  .heat-legend {
+    color: var(--muted);
+    font-size: 0.625rem;
+    line-height: 1;
+  }
+  .heat-days {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-rows: 0.875rem repeat(7, var(--cell));
+    row-gap: var(--gap);
+  }
+  .heat-days span {
+    display: flex;
+    align-items: center;
+  }
+  .heat-scroll {
+    min-width: 0;
+    padding-bottom: 0.35rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    overscroll-behavior-x: contain;
+  }
+  .heat-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--weeks), var(--cell));
+    grid-template-rows: 0.875rem repeat(7, var(--cell));
+    gap: var(--gap);
+    width: max-content;
+    padding-right: 2px; /* room for the selected week's outline */
+  }
+  .heat-month {
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .heat-cell {
+    display: block;
+    width: var(--cell);
+    height: var(--cell);
+    border-radius: min(var(--radius, 2px), 2px);
+    background: var(--heat-0);
+  }
+  .heat-cell[data-level='1'] {
+    background: var(--heat-1);
+  }
+  .heat-cell[data-level='2'] {
+    background: var(--heat-2);
+  }
+  .heat-cell[data-level='3'] {
+    background: var(--heat-3);
+  }
+  .heat-cell[data-level='4'] {
+    background: var(--heat-4);
+  }
+  .heat-cell.is-active {
+    outline: 1.5px solid var(--ink);
+    outline-offset: 0.5px;
+  }
+  /* The week the rankings below are showing. */
+  .heat-week {
+    grid-row: 2 / span 7;
+    margin: -2px;
+    border: 1.5px solid var(--muted);
+    border-radius: min(var(--radius, 2px), 3px);
+    pointer-events: none;
+  }
+  .heat-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap);
+    margin-top: 0.2rem;
+  }
+  .heat-legend span:first-child {
+    margin-right: 0.25rem;
+  }
+  .heat-legend span:last-child {
+    margin-left: 0.25rem;
   }
   .board-sub {
     display: block;
@@ -983,6 +1166,8 @@ html[data-look='volt'] {
   --accent: #8eebd8;
   --accent-ink: #0f1316;
   --accent-text: #0f1316;
+  --heat-from: var(--accent);
+  --heat-to: #00807b;
   --highlight: #8eebd8;
   --danger: #c8281e;
   --font-display: 'Anton', sans-serif;
@@ -1001,6 +1186,8 @@ html[data-look='home'] {
   --accent: #e9c84a;
   --accent-ink: #10201c;
   --accent-text: #10201c;
+  --heat-from: color-mix(in oklab, #529c8a 55%, var(--bg));
+  --heat-to: #2e7666;
   --highlight: #e9c84a;
   --danger: #c8281e;
   --font-display: 'Bitter Variable', serif;
@@ -1067,6 +1254,7 @@ html[data-look='lanes'] {
   --accent: #ffb21e;
   --accent-ink: #133844;
   --accent-text: #8f5b00;
+  --heat-from: var(--accent);
   --highlight: #ffe9b8;
   --danger: #c0392b;
   --lane: #dbe5e8;
@@ -1152,6 +1340,8 @@ html[data-look='strain'] {
     --muted: #8c9693;
     --line: #283034;
     --accent-text: #8eebd8;
+    --heat-from: initial;
+    --heat-to: initial;
     --highlight: #8eebd8;
     --danger: #ff7a6e;
     --brand: #8eebd8;
@@ -1163,6 +1353,8 @@ html[data-look='strain'] {
     --muted: #8fa9a1;
     --line: #23403a;
     --accent-text: #e9c84a;
+    --heat-from: color-mix(in oklab, #529c8a 60%, var(--bg));
+    --heat-to: #7fc9b3;
     --danger: #ff7a6e;
     --hero: #7fc9b3;
     --mark: #e9c84a;
@@ -1192,6 +1384,7 @@ html[data-look='strain'] {
     --line: #21495a;
     --accent-ink: #0a1f27;
     --accent-text: #ffc04a;
+    --heat-from: initial;
     --highlight: #3a3016;
     --danger: #ff8a7a;
     --lane: #18414f;

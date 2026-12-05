@@ -31,6 +31,8 @@ export type Leaderboard = {
   totals: { people: number; workouts: number; minutes: number; km: number };
 };
 
+export type ActivityDay = { date: string; workouts: number; people: number };
+
 export type NewPost = {
   name: string;
   type: WorkoutType;
@@ -107,4 +109,6 @@ export const api = {
 
   leaderboard: (opts: { from?: string; to?: string; today: string }) =>
     request<Leaderboard>(`/api/leaderboard${qs(opts)}`),
+
+  activity: (opts: { from: string; to: string }) => request<{ days: ActivityDay[] }>(`/api/activity${qs(opts)}`),
 };

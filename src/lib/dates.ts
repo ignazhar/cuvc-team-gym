@@ -54,6 +54,13 @@ export function formatClock(ms: number): string {
   return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 }
 
+const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
+
+/** "Dec", for heatmap column labels. */
+export function formatMonth(iso: string): string {
+  return monthShort.format(parse(iso));
+}
+
 const weekdayShort = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 /** "Thu" and 4, for date gutters. */
