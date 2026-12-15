@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api, type Post } from '../api.ts';
+import { Fragment, useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { api, type Exercise, type Post } from '../api.ts';
 import { dayParts, formatDay, formatMinutes, formatPace } from '../lib/dates.ts';
-import { formatFigures } from '../lib/exercises.ts';
+import { figureRows } from '../lib/exercises.ts';
 import { initials, State, TYPE_LABEL } from './ui.tsx';
 
 function timeAgo(iso: string): string {
@@ -93,15 +93,7 @@ function PostCard({
         {post.exercises.length > 0 && (
           <ul className="post-exercises">
             {post.exercises.map((e, i) => (
-              <li key={i} className="post-ex">
-                <span className="post-ex-name">{e.name}</span>
-                <span className="post-ex-lead" aria-hidden />
-                <span className="post-ex-figs num">
-                  {formatFigures(e).map((line, j) => (
-                    <span key={j}>{line}</span>
-                  ))}
-                </span>
-              </li>
+              <ExerciseItem key={i} exercise={e} />
             ))}
           </ul>
         )}
@@ -126,6 +118,40 @@ function PostCard({
         )}
       </div>
     </article>
+  );
+}
+
+/**
+ * name ······ 3 × 5 · 80 kg, with a row for each line of the exercise. The cells
+ * sit in the columns of the whole list, so sets, reps and amounts line up.
+ */
+function ExerciseItem({ exercise }: { exercise: Exercise }) {
+  const rows = figureRows(exercise);
+  const name = <span className="post-ex-name">{exercise.name}</span>;
+  if (!rows.length) return <li className="post-ex post-ex-bare">{name}</li>;
+  return (
+    <li className="post-ex">
+      {/* Beside all of its rows, so a name that wraps doesn't push them apart. */}
+      <span className="post-ex-label" style={{ '--rows': rows.length } as CSSProperties}>
+        {name}
+        <span className="post-ex-lead" aria-hidden />
+      </span>
+      {rows.map((r, i) => (
+        <Fragment key={i}>
+          {r.count ? (
+            <span className="post-ex-count num">{r.count}</span>
+          ) : (
+            <>
+              <span className="post-ex-sets num">{r.sets && `${r.sets} ×`}</span>
+              <span className="post-ex-reps num">{r.reps}</span>
+            </>
+          )}
+          <span className="post-ex-dot">{(r.reps || r.count) && r.amount ? '·' : ''}</span>
+          <span className="post-ex-amount num">{r.amount}</span>
+          <span className="post-ex-unit num">{r.unit}</span>
+        </Fragment>
+      ))}
+    </li>
   );
 }
 

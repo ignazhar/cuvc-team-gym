@@ -115,27 +115,29 @@ export function amountWord(unit: Unit): string {
   return 'time';
 }
 
-/** "3 × 5 · 80 kg", "12 reps", "3 × 60 s", "5 km". Spaces inside a figure don't break. */
-function lineFigures(l: SetLine, unit: Unit | null): string {
-  const amount = l.amount != null && unit ? `${l.amount}\u00a0${unit}` : '';
-  if (l.sets && l.reps) return [`${l.sets}\u00a0×\u00a0${l.reps}`, amount].filter(Boolean).join(' · ');
-  if (l.reps) return [`${l.reps}\u00a0rep${l.reps === 1 ? '' : 's'}`, amount].filter(Boolean).join(' · ');
-  if (l.sets && amount) return `${l.sets}\u00a0×\u00a0${amount}`;
-  if (l.sets) return `${l.sets}\u00a0set${l.sets === 1 ? '' : 's'}`;
-  return amount;
-}
-
 /**
- * An exercise's figures, a string per line shown. Single sets at the same reps
- * fold into one: "3 × 5 · 40 → 50 → 60 kg".
+ * A line of an exercise split into the feed's columns: sets, reps, amount and
+ * unit. A part the line doesn't have is ''. `count` stands in for sets and reps
+ * when there's only one of them: "12 reps", "3 sets".
  */
-export function formatFigures(e: Exercise): string[] {
-  const lines: SetLine[] = [e, ...e.more];
-  if (lines.length > 1 && e.unit && lines.every((l) => (l.sets ?? 1) === 1 && l.reps === e.reps && l.amount != null)) {
-    const ladder = `${lines.map((l) => l.amount).join(' →\u00a0')}\u00a0${e.unit}`;
-    return [e.reps ? `${lines.length}\u00a0×\u00a0${e.reps} · ${ladder}` : ladder];
-  }
-  return lines.map((l) => lineFigures(l, e.unit)).filter(Boolean);
+export type FigureRow = { sets: string; reps: string; count: string; amount: string; unit: string };
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** An exercise's figures, a row per line that has any. */
+export function figureRows(e: Exercise): FigureRow[] {
+  const lines = [e, ...e.more].filter((l) => l.sets || l.reps || l.amount);
+  return lines.map((l) => {
+    // Each of several lines is a set, so one given only its reps is a single set.
+    const sets = l.sets ?? (lines.length > 1 && l.reps ? 1 : null);
+    const amount = l.amount != null && e.unit ? String(l.amount) : '';
+    const row: FigureRow = { sets: '', reps: '', count: '', amount, unit: amount && e.unit ? e.unit : '' };
+    if (sets && l.reps) return { ...row, sets: String(sets), reps: String(l.reps) };
+    if (l.reps) return { ...row, count: plural(l.reps, 'rep') };
+    if (sets && amount) return { ...row, sets: String(sets) };
+    if (sets) return { ...row, count: plural(sets, 'set') };
+    return row;
+  });
 }
 
 /** A line as it's being typed: every field is the input's text. */

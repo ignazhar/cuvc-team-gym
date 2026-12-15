@@ -552,16 +552,36 @@ html[data-look='logbook'] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
   }
-  /* name ······ 3 × 5 · 80 kg */
+  /*
+   * name ······ 3 × 5 · 80 kg
+   * One grid for the whole list: name, sets, reps, dot, amount, unit. Each
+   * exercise's rows sit in those columns, so the figures line up down the post.
+   */
   .post-exercises {
+    container-type: inline-size;
     display: grid;
-    gap: 0.3rem;
+    grid-template-columns: minmax(0, 1fr) repeat(5, auto);
+    row-gap: 0.3rem;
     margin-top: 0.85rem;
   }
   .post-ex {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    row-gap: 0.1rem;
+  }
+  .post-ex-bare {
+    display: block;
+  }
+  .post-ex-label {
+    grid-column: 1;
+    grid-row: 1 / span var(--rows, 1);
     display: flex;
     align-items: baseline;
     gap: 0.5rem;
+    min-width: 0;
+    padding-right: 0.5rem;
   }
   .post-ex-name {
     min-width: 0;
@@ -573,13 +593,56 @@ html[data-look='logbook'] {
     border-bottom: 1px dotted var(--muted);
     opacity: 0.6;
   }
-  /* A line each when the sets differ; a long run of weights wraps at its arrows. */
-  .post-ex-figs {
-    display: grid;
-    flex-shrink: 0;
-    max-width: 72%;
+  .post-ex-sets,
+  .post-ex-reps,
+  .post-ex-count,
+  .post-ex-amount,
+  .post-ex-unit {
     font-weight: 600;
+    white-space: nowrap;
     text-align: right;
+  }
+  .post-ex-sets {
+    grid-column: 2;
+  }
+  .post-ex-reps {
+    grid-column: 3;
+  }
+  /* "12 reps" or "3 sets": across the sets and reps columns. */
+  .post-ex-count {
+    grid-column: 2 / span 2;
+  }
+  .post-ex-dot {
+    grid-column: 4;
+  }
+  .post-ex-amount {
+    grid-column: 5;
+  }
+  .post-ex-unit {
+    grid-column: 6;
+  }
+  .post-ex-reps:not(:empty) {
+    padding-left: 0.3em;
+  }
+  .post-ex-dot:not(:empty) {
+    padding-inline: 0.4em;
+  }
+  .post-ex-unit {
+    text-align: left;
+  }
+  .post-ex-unit:not(:empty) {
+    padding-left: 0.25em;
+  }
+  /* Too narrow for a name beside its figures: the name gets a line to itself. */
+  @container (max-width: 14rem) {
+    .post-ex-label {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      padding-right: 0;
+    }
+    .post-ex-lead {
+      display: none;
+    }
   }
   .post-photo {
     display: block;
