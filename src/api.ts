@@ -121,6 +121,8 @@ export const api = {
   config: () => request<{ requiresCode: boolean }>('/api/config'),
   checkCode: () => request<{ ok: true }>('/api/auth-check'),
   names: () => request<{ names: string[] }>('/api/names'),
+  /** The name this person last posted under, from any of their devices. */
+  me: () => request<{ name: string | null }>('/api/me'),
 
   posts: (opts: { before?: string | null; name?: string | null; limit?: number } = {}) =>
     request<{ posts: Post[]; nextBefore: string | null }>(`/api/posts${qs(opts)}`),

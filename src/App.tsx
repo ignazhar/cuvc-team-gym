@@ -27,12 +27,24 @@ export function App() {
   const [editing, setEditing] = useState<{ post: Post; onSaved: (post: Post) => void } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [look, setLook] = useState<LookId>(initialLook);
+  // Who this device posts as: the name last typed here.
+  const [name, setName] = useState(() => load<string>(KEYS.name, ''));
+
+  // A device that has no name yet (just linked, say) takes the one its person posts under.
+  const adoptName = useCallback(async () => {
+    if (load<string>(KEYS.name, '')) return;
+    const me = await api.me().catch(() => null);
+    if (!me?.name) return;
+    save(KEYS.name, me.name);
+    setName(me.name);
+  }, []);
 
   // Old posts are claimed before the feed loads, so it comes back knowing they're yours.
   const enter = useCallback(async () => {
     await api.claimOldPosts().catch(() => {}); // tried again on the next load
     setGate('open');
-  }, []);
+    void adoptName();
+  }, [adoptName]);
 
   useEffect(() => {
     api
@@ -87,7 +99,11 @@ export function App() {
           <span className="brand-mark" aria-hidden />
           <h1 className="masthead-title">CUVC</h1>
         </div>
-        <span className="masthead-date">{todayLong.format(new Date())}</span>
+        {name ? (
+          <span className="masthead-date masthead-hello">Hello, {name}</span>
+        ) : (
+          <span className="masthead-date">{todayLong.format(new Date())}</span>
+        )}
       </header>
 
       <div className="mb-4">
@@ -127,6 +143,7 @@ export function App() {
               applyLook(id);
               setLook(id);
             }}
+            onLinked={adoptName}
           />
         )}
       </SwipeTabs>
@@ -145,6 +162,7 @@ export function App() {
             setFormOpen(false);
           }}
           onPosted={() => {
+            setName(load<string>(KEYS.name, ''));
             setDraft(null);
             setFormOpen(false);
             setPerson(null);

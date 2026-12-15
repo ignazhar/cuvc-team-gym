@@ -188,6 +188,17 @@ html[data-look='logbook'] {
     font-size: 0.8125rem;
     color: var(--muted);
   }
+  /* "Hello, <name>" takes the date's place and its styling; a long name is cut short. */
+  .masthead-hello {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .masthead:has(.masthead-hello) .masthead-brand {
+    flex-shrink: 0;
+  }
 
   /* surfaces */
   .panel {
@@ -1827,6 +1838,10 @@ html[data-look='strain'] {
       text-align: right;
       text-transform: uppercase;
     }
+    /* the date wraps in its narrow slot; a name gets the room there is */
+    .masthead-hello {
+      max-width: none;
+    }
     .tabs {
       border-bottom: 2px solid var(--ink);
     }
@@ -2767,6 +2782,10 @@ html[data-look='strain'] {
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
+    }
+    /* the greeting sits top right, across from where the date goes */
+    .masthead-hello {
+      align-self: flex-end;
     }
     .tab {
       border-bottom-width: 3px;
