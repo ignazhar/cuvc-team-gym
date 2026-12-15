@@ -309,6 +309,7 @@ const stmt = {
   deviceOwner: db.prepare('SELECT owner FROM devices WHERE key_hash = ?'),
   addDevice: db.prepare('INSERT INTO devices (key_hash, owner, created_at) VALUES (?, ?, ?)'),
   setOwner: db.prepare('UPDATE posts SET owner = ? WHERE id = ?'),
+  latestName: db.prepare('SELECT name FROM posts WHERE owner = ? ORDER BY created_at DESC LIMIT 1'),
   expireLinkCodes: db.prepare('DELETE FROM link_codes WHERE expires_at <= ? OR owner = ?'),
   addLinkCode: db.prepare('INSERT OR IGNORE INTO link_codes (code, owner, expires_at) VALUES (?, ?, ?)'),
   linkCode: db.prepare('SELECT owner FROM link_codes WHERE code = ? AND expires_at > ?'),
@@ -392,6 +393,13 @@ app.get('/api/config', (_req, res) => {
 app.get('/api/auth-check', requireTeam, (_req, res) => {
   photoCookie?.set(res);
   res.json({ ok: true });
+});
+
+// The name this person last posted under, so a newly linked device knows who it is.
+app.get('/api/me', requireTeam, (req, res) => {
+  const owner = ownerOf(req);
+  const row = owner ? (stmt.latestName.get(owner) as { name: string } | undefined) : undefined;
+  res.json({ name: row?.name ?? null });
 });
 
 app.get('/api/names', requireTeam, (_req, res) => {

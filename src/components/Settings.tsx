@@ -7,7 +7,15 @@ const GROUPS = [
   { id: 'more', label: 'More themes' },
 ] as const;
 
-export function Settings({ look, onLook }: { look: LookId; onLook: (id: LookId) => void }) {
+export function Settings({
+  look,
+  onLook,
+  onLinked,
+}: {
+  look: LookId;
+  onLook: (id: LookId) => void;
+  onLinked: () => void;
+}) {
   return (
     <section aria-label="Settings" className="settings">
       <fieldset>
@@ -52,13 +60,13 @@ export function Settings({ look, onLook }: { look: LookId; onLook: (id: LookId) 
         ))}
       </fieldset>
 
-      <LinkDevices />
+      <LinkDevices onLinked={onLinked} />
     </section>
   );
 }
 
 /** Makes this device and another one the same person, so either can edit the other's posts. */
-function LinkDevices() {
+function LinkDevices({ onLinked }: { onLinked: () => void }) {
   const [shown, setShown] = useState<{ code: string; expiresAt: string } | null>(null);
   const [entry, setEntry] = useState('');
   const [busy, setBusy] = useState<'show' | 'link' | null>(null);
@@ -93,6 +101,7 @@ function LinkDevices() {
       await api.link(entry);
       setEntry('');
       setLinked(true);
+      onLinked();
     });
   };
 
