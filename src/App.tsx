@@ -28,25 +28,31 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [look, setLook] = useState<LookId>(initialLook);
 
+  // Old posts are claimed before the feed loads, so it comes back knowing they're yours.
+  const enter = useCallback(async () => {
+    await api.claimOldPosts().catch(() => {}); // tried again on the next load
+    setGate('open');
+  }, []);
+
   useEffect(() => {
     api
       .config()
       .then(async ({ requiresCode }) => {
-        if (!requiresCode) return setGate('open');
+        if (!requiresCode) return enter();
         try {
           await api.checkCode();
-          setGate('open');
         } catch {
-          setGate('locked');
+          return setGate('locked');
         }
+        await enter();
       })
       .catch(() => setGate('open')); // let the feed show the connection error
-  }, []);
+  }, [enter]);
 
   const closeEdit = useCallback(() => setEditing(null), []);
 
   if (gate === 'checking') return null;
-  if (gate === 'locked') return <TeamCodeGate onUnlock={() => setGate('open')} />;
+  if (gate === 'locked') return <TeamCodeGate onUnlock={enter} />;
 
   const openForm = () => {
     setDraft((d) => d ?? blankDraft());

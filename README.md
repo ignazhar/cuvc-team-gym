@@ -19,7 +19,7 @@ A small web app where the team logs workouts and competes on weekly and all-time
   <br><sub>The same week in Volt, Crest, Lanes, Boathouse and Strain</sub>
 </p>
 
-There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. You can edit or delete posts made from your own device: tap **Edit** to change anything, photo included, without the post moving in the feed.
+There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. You can edit or delete your own posts: tap **Edit** to change anything, photo included, without the post moving in the feed. A post is yours if it was made from your device. To use two devices as one person, open **Settings → Link a device** on one, tap **Show code**, and type the code into the other within ten minutes.
 
 Photos are resized in the browser to ≤1600px JPEG before upload. That keeps them small and strips EXIF data, including GPS location.
 
@@ -74,7 +74,7 @@ React 19 + Vite + Tailwind 4 frontend. The backend is Express 5 with Node's buil
 
 ## Ideas for later
 
-- Profiles / login (replaces the name field and makes deletes work across devices)
+- Profiles / login (replaces the name field)
 - Personal bests per exercise (heaviest squat, highest box jump)
 - Reactions / comments on posts
 - A challenge window (e.g. "Christmas break: Dec 15 – Jan 10") with its own leaderboard

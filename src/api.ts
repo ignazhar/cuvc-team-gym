@@ -31,6 +31,8 @@ export type Post = {
   note: string;
   photoUrl: string | null;
   createdAt: string;
+  /** Posted from this device, or from one linked to it. */
+  mine: boolean;
   exercises: Exercise[];
 };
 
@@ -73,8 +75,23 @@ export class ApiError extends Error {
   }
 }
 
+let unsavedKey = ''; // only used when the browser won't store anything
+
+/** This device's secret. Posts belong to it, and linking makes two devices one person. */
+function deviceKey(): string {
+  const stored = load<unknown>(KEYS.deviceKey, '');
+  if (typeof stored === 'string' && stored) return stored;
+  if (!unsavedKey) {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    unsavedKey = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_');
+  }
+  save(KEYS.deviceKey, unsavedKey);
+  return unsavedKey;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
+  headers.set('x-device-key', deviceKey());
   const code = load<string>(KEYS.teamCode, '');
   if (code) headers.set('x-team-code', code);
   if (init.body) headers.set('content-type', 'application/json');
@@ -113,12 +130,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(post),
     });
-    save(KEYS.deleteTokens, { ...deleteTokens(), [res.post.id]: res.deleteToken });
+    // Only an app older than the server's device keys gets here without owning its post.
+    if (!res.post.mine) save(KEYS.deleteTokens, { ...deleteTokens(), [res.post.id]: res.deleteToken });
     return res.post;
   },
 
-  /** Posts made on this device can be edited and deleted from it. */
-  isMine: (id: string) => id in deleteTokens(),
+  /** Your own posts can be edited and deleted. */
+  isMine: (post: Post) => post.mine || post.id in deleteTokens(),
+
+  /** Hands posts made before devices had keys over to this device's key. Needed once. */
+  async claimOldPosts(): Promise<void> {
+    const tokens = deleteTokens();
+    if (!Object.keys(tokens).length || load<boolean>(KEYS.claimed, false)) return;
+    await request<{ claimed: number }>('/api/claim', { method: 'POST', body: JSON.stringify({ tokens }) });
+    save(KEYS.claimed, true);
+  },
+
+  /** A short code to type into another device, which makes the two one person. */
+  linkCode: () => request<{ code: string; expiresAt: string }>('/api/link', { method: 'POST' }),
+  link: (code: string) =>
+    request<{ ok: true }>('/api/link/redeem', { method: 'POST', body: JSON.stringify({ code }) }),
 
   async updatePost(id: string, post: NewPost): Promise<Post> {
     const res = await request<{ post: Post }>(`/api/posts/${encodeURIComponent(id)}`, {

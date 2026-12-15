@@ -797,6 +797,34 @@ html[data-look='logbook'] {
     background: var(--accent-text);
     box-shadow: inset 0 0 0 3.5px var(--bg);
   }
+
+  /* settings: link a device */
+  .link {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 2.5rem;
+  }
+  .link-row {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+  }
+  .link-code {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.06em;
+  }
+  .link-entry {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 16rem;
+  }
+  .link-entry .field {
+    min-width: 0;
+    letter-spacing: 0.06em;
+  }
   .timer {
     display: flex;
     flex-wrap: wrap;

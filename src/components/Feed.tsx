@@ -33,7 +33,7 @@ function PostCard({
   onPerson: () => void;
 }) {
   const [deleting, setDeleting] = useState(false);
-  const mine = api.isMine(post.id);
+  const mine = api.isMine(post);
   const day = dayParts(post.date);
   const hero = heroFigure(post);
 
