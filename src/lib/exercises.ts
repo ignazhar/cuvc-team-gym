@@ -116,11 +116,10 @@ export function amountWord(unit: Unit): string {
 }
 
 /**
- * A line of an exercise split into the feed's columns: sets, reps, amount and
- * unit. A part the line doesn't have is ''. `count` stands in for sets and reps
- * when there's only one of them: "12 reps", "3 sets".
+ * A line of an exercise as the feed shows it: "3 sets" beside "5 × 80 kg".
+ * `sets` is '' when the line has no set count, or nothing else to sit beside.
  */
-export type FigureRow = { sets: string; reps: string; count: string; amount: string; unit: string };
+export type FigureRow = { sets: string; figure: string };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -130,13 +129,10 @@ export function figureRows(e: Exercise): FigureRow[] {
   return lines.map((l) => {
     // Each of several lines is a set, so one given only its reps is a single set.
     const sets = l.sets ?? (lines.length > 1 && l.reps ? 1 : null);
-    const amount = l.amount != null && e.unit ? String(l.amount) : '';
-    const row: FigureRow = { sets: '', reps: '', count: '', amount, unit: amount && e.unit ? e.unit : '' };
-    if (sets && l.reps) return { ...row, sets: String(sets), reps: String(l.reps) };
-    if (l.reps) return { ...row, count: plural(l.reps, 'rep') };
-    if (sets && amount) return { ...row, sets: String(sets) };
-    if (sets) return { ...row, count: plural(sets, 'set') };
-    return row;
+    const amount = l.amount != null && e.unit ? `${l.amount} ${e.unit}` : '';
+    const figure = l.reps ? (amount ? `${l.reps} × ${amount}` : plural(l.reps, 'rep')) : amount;
+    if (!sets) return { sets: '', figure };
+    return figure ? { sets: plural(sets, 'set'), figure } : { sets: '', figure: plural(sets, 'set') };
   });
 }
 
