@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, type Post, type WorkoutType } from '../api.ts';
+import { api, type NewPost, type Post, type WorkoutType } from '../api.ts';
 import { addDays, todayISO } from '../lib/dates.ts';
-import { toExercises, type Draft } from '../lib/exercises.ts';
+import { toDraft, toExercises, type Draft } from '../lib/exercises.ts';
 import { photoToJpeg } from '../lib/image.ts';
 import { KEYS, load, save } from '../lib/storage.ts';
 import { ExerciseList } from './Exercises.tsx';
@@ -11,23 +11,30 @@ export type Prefill = { type?: WorkoutType; durationMin?: number; exercises?: Dr
 
 const QUICK_MINUTES = [30, 45, 60, 90];
 
+/** Logs a new workout, or with `edit`, changes one already posted. */
 export function PostForm({
-  prefill,
+  prefill = {},
+  edit,
   onClose,
   onPosted,
 }: {
-  prefill: Prefill;
+  prefill?: Prefill;
+  edit?: Post;
   onClose: () => void;
   onPosted: (post: Post) => void;
 }) {
-  const [name, setName] = useState(() => load<string>(KEYS.name, ''));
-  const [type, setType] = useState<WorkoutType>(prefill.type ?? 'gym');
-  const [date, setDate] = useState(todayISO());
-  const [minutes, setMinutes] = useState(prefill.durationMin ? String(Math.min(prefill.durationMin, 600)) : '');
-  const [km, setKm] = useState('');
-  const [exercises, setExercises] = useState<Draft[]>(prefill.exercises ?? []);
-  const [note, setNote] = useState('');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [name, setName] = useState(() => edit?.name ?? load<string>(KEYS.name, ''));
+  const [type, setType] = useState<WorkoutType>(edit?.type ?? prefill.type ?? 'gym');
+  const [date, setDate] = useState(edit?.date ?? todayISO());
+  const [minutes, setMinutes] = useState(() => {
+    const m = edit?.durationMin ?? prefill.durationMin;
+    return m ? String(Math.min(m, 600)) : '';
+  });
+  const [km, setKm] = useState(edit?.distanceKm != null ? String(edit.distanceKm) : '');
+  const [exercises, setExercises] = useState<Draft[]>(() => edit?.exercises.map(toDraft) ?? prefill.exercises ?? []);
+  const [note, setNote] = useState(edit?.note ?? '');
+  // The posted photo's URL until it's removed or replaced by a new JPEG data URL.
+  const [photo, setPhoto] = useState<string | null>(edit?.photoUrl ?? null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [knownNames, setKnownNames] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -71,17 +78,19 @@ export function PostForm({
     if (typeof done === 'string') return setError(done);
     setSubmitting(true);
     try {
-      const post = await api.createPost({
+      const body: NewPost = {
         name: name.trim(),
         type,
         date,
         durationMin,
         distanceKm: type === 'run' && km ? Number(km.replace(',', '.')) : null,
         note,
-        photo,
         exercises: done,
-      });
-      save(KEYS.name, name.trim());
+        // Sent only when changed, so an edit doesn't upload the same photo again.
+        ...(photo !== (edit?.photoUrl ?? null) && { photo }),
+      };
+      const post = edit ? await api.updatePost(edit.id, body) : await api.createPost(body);
+      if (!edit) save(KEYS.name, name.trim());
       onPosted(post);
     } catch (e) {
       setError((e as Error).message);
@@ -90,6 +99,10 @@ export function PostForm({
   };
 
   const today = todayISO();
+  // An older post keeps its own date as an option.
+  const minDate = edit && edit.date < addDays(today, -30) ? edit.date : addDays(today, -30);
+  const maxDate = edit && edit.date > today ? edit.date : today;
+  const title = edit ? 'Edit workout' : 'Log a workout';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center" onClick={onClose}>
@@ -97,10 +110,10 @@ export function PostForm({
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
         className="sheet max-h-[92dvh] w-full max-w-lg overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-        aria-label="Log a workout"
+        aria-label={title}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="sheet-title">Log a workout</h2>
+          <h2 className="sheet-title">{title}</h2>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Close
           </button>
@@ -154,8 +167,8 @@ export function PostForm({
                 className="field num"
                 type="date"
                 value={date}
-                min={addDays(today, -30)}
-                max={today}
+                min={minDate}
+                max={maxDate}
                 onChange={(e) => setDate(e.target.value || today)}
               />
             </label>
@@ -265,7 +278,7 @@ export function PostForm({
           )}
 
           <button type="submit" className="btn btn-primary btn-lg w-full" disabled={submitting || photoBusy}>
-            {submitting ? 'Posting…' : 'Post workout'}
+            {edit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Posting…' : 'Post workout'}
           </button>
         </div>
       </form>

@@ -138,6 +138,16 @@ export const newDraft = (): Draft => ({
   unit: preferredWeight(),
 });
 
+/** A posted exercise back as a draft, for editing. */
+export const toDraft = (e: Exercise): Draft => ({
+  ...newDraft(),
+  name: e.name,
+  sets: e.sets ? String(e.sets) : '',
+  reps: e.reps ? String(e.reps) : '',
+  amount: e.amount ? String(e.amount) : '',
+  ...(e.unit && { unit: e.unit }),
+});
+
 /** Keep only what a field can hold: whole numbers, or a decimal with one point. */
 export function cleanCount(v: string, maxDigits: number): string {
   return v.replace(/\D/g, '').slice(0, maxDigits);

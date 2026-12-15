@@ -541,6 +541,7 @@ html[data-look='logbook'] {
   .post-actions {
     display: flex;
     justify-content: flex-end;
+    gap: 0.25rem;
     margin-top: 0.25rem;
   }
   /* Only some looks show a date gutter or a big lead figure. */

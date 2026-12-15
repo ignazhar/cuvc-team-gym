@@ -55,7 +55,7 @@ export type NewPost = {
   durationMin: number;
   distanceKm?: number | null;
   note?: string;
-  photo?: string | null; // JPEG data URL
+  photo?: string | null; // JPEG data URL; when editing, left out keeps the photo and null removes it
   exercises?: Exercise[];
 };
 
@@ -111,7 +111,17 @@ export const api = {
     return res.post;
   },
 
-  canDelete: (id: string) => id in deleteTokens(),
+  /** Posts made on this device can be edited and deleted from it. */
+  isMine: (id: string) => id in deleteTokens(),
+
+  async updatePost(id: string, post: NewPost): Promise<Post> {
+    const res = await request<{ post: Post }>(`/api/posts/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'x-delete-token': deleteTokens()[id] ?? '' },
+      body: JSON.stringify(post),
+    });
+    return res.post;
+  },
 
   async deletePost(id: string): Promise<void> {
     const tokens = deleteTokens();

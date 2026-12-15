@@ -19,7 +19,7 @@ A small web app where the team logs workouts and competes on weekly and all-time
   <br><sub>The same week in Volt, Crest, Lanes, Boathouse and Strain</sub>
 </p>
 
-There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. You can delete posts made from your own device.
+There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. You can edit or delete posts made from your own device: tap **Edit** to change anything, photo included, without the post moving in the feed.
 
 Photos are resized in the browser to ≤1600px JPEG before upload. That keeps them small and strips EXIF data, including GPS location.
 

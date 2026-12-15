@@ -137,16 +137,85 @@ function exercisesFor(postIds: string[]): Map<string, ExerciseRow[]> {
   return byPost;
 }
 
-/** The client resizes photos to JPEG before upload (which also strips EXIF/GPS). */
-function savePhoto(dataUrl: unknown, id: string): string {
+type Workout = {
+  name: string;
+  type: WorkoutType;
+  date: string;
+  durationMin: number;
+  distanceKm: number | null;
+  note: string;
+  exercises: Exercise[];
+};
+
+/** Everything a person fills in for a workout, checked. `keptDate` is an edited post's date, allowed as is. */
+function parseWorkout(body: unknown, keptDate?: string): Workout {
+  const b = (body ?? {}) as Record<string, unknown>;
+
+  const name = typeof b.name === 'string' ? cleanName(b.name) : '';
+  if (!name || name.length > 40) throw new HttpError(400, 'Enter your name (max 40 characters)');
+
+  if (!WORKOUT_TYPES.includes(b.type as WorkoutType)) throw new HttpError(400, 'Pick gym, run or other');
+  const type = b.type as WorkoutType;
+
+  if (!isIsoDate(b.date)) throw new HttpError(400, 'Invalid date');
+  const date = b.date;
+  if (date !== keptDate) {
+    const serverToday = new Date().toISOString().slice(0, 10);
+    // +1 day of slack because the poster's local date can be ahead of UTC.
+    if (date > addDays(serverToday, 1)) throw new HttpError(400, "Can't log a workout in the future");
+    if (date < addDays(serverToday, -MAX_BACKDATE_DAYS)) {
+      throw new HttpError(400, `Workouts can only be logged up to ${MAX_BACKDATE_DAYS} days back`);
+    }
+  }
+
+  const durationMin = Number(b.durationMin);
+  if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 600) {
+    throw new HttpError(400, 'Duration must be between 1 and 600 minutes');
+  }
+
+  let distanceKm: number | null = null;
+  if (type === 'run' && b.distanceKm != null && b.distanceKm !== '') {
+    const d = Number(b.distanceKm);
+    if (!Number.isFinite(d) || d <= 0 || d > 200) throw new HttpError(400, 'Distance must be between 0 and 200 km');
+    distanceKm = Math.round(d * 100) / 100;
+  }
+
+  const note = typeof b.note === 'string' ? cleanText(b.note).trim().slice(0, 500) : '';
+  return { name, type, date, durationMin, distanceKm, note, exercises: parseExercises(b.exercises) };
+}
+
+/**
+ * A post the caller may change. Posting hands out a token that only that device keeps,
+ * and it must come back in `x-delete-token` (named before posts could be edited).
+ */
+function ownPost(req: Request, action: 'edit' | 'delete'): PostRow {
+  const row = stmt.byId.get(String(req.params.id)) as PostRow | undefined;
+  if (!row) throw new HttpError(404, 'Post not found');
+  if (!safeEqual(req.get('x-delete-token') ?? '', row.delete_token)) {
+    throw new HttpError(403, `You can only ${action} posts made from this device`);
+  }
+  return row;
+}
+
+/**
+ * The client resizes photos to JPEG before upload (which also strips EXIF/GPS).
+ * Photos are cached as immutable, so a replaced photo needs a new `base` name.
+ */
+function savePhoto(dataUrl: unknown, base: string): string {
   const match = typeof dataUrl === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
   if (!match) throw new HttpError(400, 'Photo must be a JPEG image');
   const buf = Buffer.from(match[1], 'base64');
   if (buf.length > MAX_PHOTO_BYTES) throw new HttpError(413, 'Photo is too large');
   if (buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new HttpError(400, 'Photo must be a JPEG image');
-  const file = `${id}.jpg`;
+  const file = `${base}.jpg`;
   writeFileSync(path.join(UPLOAD_DIR, file), buf);
   return file;
+}
+
+function insertExercises(postId: string, exercises: Exercise[]) {
+  exercises.forEach((e, i) =>
+    stmt.insertExercise.run(postId, i, e.name, nameKey(e.name), e.sets, e.reps, e.amount, e.unit),
+  );
 }
 
 function removePhoto(file: string | null) {
@@ -164,6 +233,11 @@ const stmt = {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
   byId: db.prepare('SELECT * FROM posts WHERE id = ?'),
+  update: db.prepare(
+    `UPDATE posts SET name = ?, name_key = ?, type = ?, date = ?, duration_min = ?, distance_km = ?, note = ?, photo = ?
+     WHERE id = ?`,
+  ),
+  deleteExercises: db.prepare('DELETE FROM exercises WHERE post_id = ?'),
   insertExercise: db.prepare(
     `INSERT INTO exercises (post_id, position, name, name_key, sets, reps, amount, unit)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -270,35 +344,7 @@ app.post('/api/posts', requireTeam, (req, res) => {
   if (wait) throw new HttpError(429, `Too many posts. Try again in ${Math.ceil(wait / 60)} min.`);
 
   const b = (req.body ?? {}) as Record<string, unknown>;
-
-  const name = typeof b.name === 'string' ? cleanName(b.name) : '';
-  if (!name || name.length > 40) throw new HttpError(400, 'Enter your name (max 40 characters)');
-
-  if (!WORKOUT_TYPES.includes(b.type as WorkoutType)) throw new HttpError(400, 'Pick gym, run or other');
-  const type = b.type as WorkoutType;
-
-  const serverToday = new Date().toISOString().slice(0, 10);
-  if (!isIsoDate(b.date)) throw new HttpError(400, 'Invalid date');
-  // +1 day of slack because the poster's local date can be ahead of UTC.
-  if (b.date > addDays(serverToday, 1)) throw new HttpError(400, "Can't log a workout in the future");
-  if (b.date < addDays(serverToday, -MAX_BACKDATE_DAYS)) {
-    throw new HttpError(400, `Workouts can only be logged up to ${MAX_BACKDATE_DAYS} days back`);
-  }
-
-  const durationMin = Number(b.durationMin);
-  if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 600) {
-    throw new HttpError(400, 'Duration must be between 1 and 600 minutes');
-  }
-
-  let distanceKm: number | null = null;
-  if (type === 'run' && b.distanceKm != null && b.distanceKm !== '') {
-    const d = Number(b.distanceKm);
-    if (!Number.isFinite(d) || d <= 0 || d > 200) throw new HttpError(400, 'Distance must be between 0 and 200 km');
-    distanceKm = Math.round(d * 100) / 100;
-  }
-
-  const note = typeof b.note === 'string' ? cleanText(b.note).trim().slice(0, 500) : '';
-  const exercises = parseExercises(b.exercises);
+  const w = parseWorkout(b);
 
   newPosts.hit(clientIp(req));
   const id = randomUUID();
@@ -308,10 +354,10 @@ app.post('/api/posts', requireTeam, (req, res) => {
 
   db.exec('BEGIN');
   try {
-    stmt.insert.run(id, name, nameKey(name), type, b.date, durationMin, distanceKm, note, photo, deleteToken, createdAt);
-    exercises.forEach((e, i) =>
-      stmt.insertExercise.run(id, i, e.name, nameKey(e.name), e.sets, e.reps, e.amount, e.unit),
+    stmt.insert.run(
+      id, w.name, nameKey(w.name), w.type, w.date, w.durationMin, w.distanceKm, w.note, photo, deleteToken, createdAt,
     );
+    insertExercises(id, w.exercises);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -323,16 +369,39 @@ app.post('/api/posts', requireTeam, (req, res) => {
   res.status(201).json({ post: toPublic(row, exercisesFor([id]).get(id)), deleteToken });
 });
 
+// Replaces the whole workout. `photo` left out keeps the current one; null removes it.
+// The post keeps its place in the feed (created_at doesn't change).
+app.put('/api/posts/:id', requireTeam, (req, res) => {
+  const row = ownPost(req, 'edit');
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const w = parseWorkout(b, row.date);
+
+  let photo = row.photo;
+  if ('photo' in b) photo = b.photo ? savePhoto(b.photo, `${row.id}-${randomBytes(4).toString('hex')}`) : null;
+
+  db.exec('BEGIN');
+  try {
+    stmt.update.run(w.name, nameKey(w.name), w.type, w.date, w.durationMin, w.distanceKm, w.note, photo, row.id);
+    stmt.deleteExercises.run(row.id);
+    insertExercises(row.id, w.exercises);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    if (photo !== row.photo) removePhoto(photo);
+    throw err;
+  }
+  if (photo !== row.photo) removePhoto(row.photo);
+
+  const updated = stmt.byId.get(row.id) as PostRow;
+  res.json({ post: toPublic(updated, exercisesFor([row.id]).get(row.id)) });
+});
+
 app.get('/api/exercises', requireTeam, (_req, res) => {
   res.json({ exercises: stmt.exerciseNames.all() as { name: string; unit: Unit | null }[] });
 });
 
 app.delete('/api/posts/:id', requireTeam, (req, res) => {
-  const row = stmt.byId.get(String(req.params.id)) as PostRow | undefined;
-  if (!row) throw new HttpError(404, 'Post not found');
-  if (!safeEqual(req.get('x-delete-token') ?? '', row.delete_token)) {
-    throw new HttpError(403, 'You can only delete posts made from this device');
-  }
+  const row = ownPost(req, 'delete');
   stmt.delete.run(row.id);
   removePhoto(row.photo);
   res.status(204).end();

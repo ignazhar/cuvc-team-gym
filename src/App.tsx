@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError } from './api.ts';
+import { api, ApiError, type Post } from './api.ts';
 import { Feed } from './components/Feed.tsx';
 import { Leaderboard } from './components/Leaderboard.tsx';
 import { PostForm, type Prefill } from './components/PostForm.tsx';
@@ -20,6 +20,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>('feed');
   const [person, setPerson] = useState<Person | null>(null);
   const [form, setForm] = useState<Prefill | null>(null);
+  const [editing, setEditing] = useState<{ post: Post; onSaved: (post: Post) => void } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [look, setLook] = useState<LookId>(initialLook);
 
@@ -39,6 +40,7 @@ export function App() {
   }, []);
 
   const closeForm = useCallback(() => setForm(null), []);
+  const closeEdit = useCallback(() => setEditing(null), []);
 
   if (gate === 'checking') return null;
   if (gate === 'locked') return <TeamCodeGate onUnlock={() => setGate('open')} />;
@@ -72,7 +74,14 @@ export function App() {
           { value: 'settings', label: 'Settings' },
         ]}
       >
-        {tab === 'feed' && <Feed refreshKey={refreshKey} person={person} onPerson={showPerson} />}
+        {tab === 'feed' && (
+          <Feed
+            refreshKey={refreshKey}
+            person={person}
+            onPerson={showPerson}
+            onEdit={(post, onSaved) => setEditing({ post, onSaved })}
+          />
+        )}
         {tab === 'rankings' && <Leaderboard refreshKey={refreshKey} onPerson={showPerson} />}
         {tab === 'settings' && (
           <Settings
@@ -101,6 +110,18 @@ export function App() {
             setTab('feed');
             setRefreshKey((k) => k + 1);
             window.scrollTo({ top: 0 });
+          }}
+        />
+      )}
+
+      {/* Out here, not in the feed, so swiping on the form doesn't switch tabs. */}
+      {editing && (
+        <PostForm
+          edit={editing.post}
+          onClose={closeEdit}
+          onPosted={(post) => {
+            editing.onSaved(post);
+            setEditing(null);
           }}
         />
       )}

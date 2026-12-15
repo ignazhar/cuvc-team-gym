@@ -22,16 +22,18 @@ function heroFigure(post: Post): { value: string; unit: string; stat: 'time' | '
 function PostCard({
   post,
   sameDay,
+  onEdit,
   onDeleted,
   onPerson,
 }: {
   post: Post;
   sameDay: boolean;
+  onEdit: () => void;
   onDeleted: () => void;
   onPerson: () => void;
 }) {
   const [deleting, setDeleting] = useState(false);
-  const mine = api.canDelete(post.id);
+  const mine = api.isMine(post.id);
   const day = dayParts(post.date);
   const hero = heroFigure(post);
 
@@ -110,6 +112,9 @@ function PostCard({
 
         {mine && (
           <div className="post-actions">
+            <button type="button" className="btn btn-ghost text-xs" onClick={onEdit} disabled={deleting}>
+              Edit
+            </button>
             <button type="button" className="btn btn-ghost text-xs" onClick={remove} disabled={deleting}>
               {deleting ? 'Deleting…' : 'Delete'}
             </button>
@@ -136,10 +141,13 @@ export function Feed({
   refreshKey,
   person,
   onPerson,
+  onEdit,
 }: {
   refreshKey: number;
   person: { key: string; name: string } | null;
   onPerson: (p: { key: string; name: string } | null) => void;
+  /** Opens the edit form; `onSaved` puts the changed post back in place. */
+  onEdit: (post: Post, onSaved: (post: Post) => void) => void;
 }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -187,6 +195,7 @@ export function Feed({
           key={p.id}
           post={p}
           sameDay={i > 0 && posts[i - 1]!.date === p.date}
+          onEdit={() => onEdit(p, (saved) => setPosts((all) => all.map((x) => (x.id === saved.id ? saved : x))))}
           onDeleted={() => setPosts((all) => all.filter((x) => x.id !== p.id))}
           onPerson={() => onPerson({ key: p.nameKey, name: p.name })}
         />
