@@ -34,6 +34,7 @@ const TEAM_CODE = process.env.TEAM_CODE?.trim() ?? '';
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 const MAX_BACKDATE_DAYS = 31;
 const MAX_EXERCISES = 30;
+const MAX_LINES = 12; // per exercise
 
 mkdirSync(UPLOAD_DIR, { recursive: true });
 const db = openDb(path.join(DATA_DIR, 'team-gym.db'));
@@ -69,7 +70,22 @@ function requireTeam(req: Request, _res: Response, next: NextFunction) {
   next(new HttpError(401, 'Wrong team code'));
 }
 
-type Exercise = { name: string; sets: number | null; reps: number | null; amount: number | null; unit: Unit | null };
+/** Sets × reps at an amount. An exercise has one, plus `more` when its sets differ. */
+type SetLine = { sets: number | null; reps: number | null; amount: number | null };
+type Exercise = SetLine & { name: string; unit: Unit | null; more: SetLine[] };
+
+function storedLines(json: string | null): SetLine[] {
+  if (!json) return [];
+  try {
+    return (JSON.parse(json) as (number | null)[][]).map(([sets = null, reps = null, amount = null]) => ({
+      sets,
+      reps,
+      amount,
+    }));
+  } catch {
+    return [];
+  }
+}
 
 function toPublic(row: PostRow, exercises: ExerciseRow[] = []) {
   return {
@@ -84,7 +100,14 @@ function toPublic(row: PostRow, exercises: ExerciseRow[] = []) {
     photoUrl: row.photo ? `/uploads/${row.photo}` : null,
     createdAt: row.created_at,
     exercises: exercises.map(
-      (e): Exercise => ({ name: e.name, sets: e.sets, reps: e.reps, amount: e.amount, unit: e.unit }),
+      (e): Exercise => ({
+        name: e.name,
+        sets: e.sets,
+        reps: e.reps,
+        amount: e.amount,
+        unit: e.unit,
+        more: storedLines(e.more),
+      }),
     ),
   };
 }
@@ -97,6 +120,19 @@ function optionalInt(v: unknown, min: number, max: number, what: string): number
   return n;
 }
 
+function parseLine(raw: unknown, name: string): SetLine {
+  const l = (raw ?? {}) as Record<string, unknown>;
+  const sets = optionalInt(l.sets, 1, 99, 'Sets');
+  const reps = optionalInt(l.reps, 1, 999, 'Reps');
+  let amount: number | null = null;
+  if (l.amount != null && l.amount !== '') {
+    const a = Number(l.amount);
+    if (!Number.isFinite(a) || a <= 0 || a > 100_000) throw new HttpError(400, `Check the amount for ${name}`);
+    amount = Math.round(a * 100) / 100;
+  }
+  return { sets, reps, amount };
+}
+
 function parseExercises(v: unknown): Exercise[] {
   if (v == null) return [];
   if (!Array.isArray(v)) throw new HttpError(400, 'Invalid exercises');
@@ -105,18 +141,19 @@ function parseExercises(v: unknown): Exercise[] {
     const e = (raw ?? {}) as Record<string, unknown>;
     const name = typeof e.name === 'string' ? cleanName(e.name) : '';
     if (!name || name.length > 60) throw new HttpError(400, 'Each exercise needs a name (max 60 characters)');
-    const sets = optionalInt(e.sets, 1, 99, 'Sets');
-    const reps = optionalInt(e.reps, 1, 999, 'Reps');
-    let amount: number | null = null;
+    if (e.more != null && !Array.isArray(e.more)) throw new HttpError(400, 'Invalid exercises');
+    const more = (e.more as unknown[] | undefined) ?? [];
+    if (more.length >= MAX_LINES) throw new HttpError(400, `Up to ${MAX_LINES} lines for ${name}`);
+    // Empty lines are dropped, so the first one kept is the exercise's own.
+    const [first = { sets: null, reps: null, amount: null }, ...rest] = [e, ...more]
+      .map((l) => parseLine(l, name))
+      .filter((l) => l.sets != null || l.reps != null || l.amount != null);
     let unit: Unit | null = null;
-    if (e.amount != null && e.amount !== '') {
-      const a = Number(e.amount);
-      if (!Number.isFinite(a) || a <= 0 || a > 100_000) throw new HttpError(400, `Check the amount for ${name}`);
+    if (first.amount != null || rest.some((l) => l.amount != null)) {
       if (!UNITS.includes(e.unit as Unit)) throw new HttpError(400, `Pick a unit for ${name}`);
-      amount = Math.round(a * 100) / 100;
       unit = e.unit as Unit;
     }
-    return { name, sets, reps, amount, unit };
+    return { name, ...first, unit, more: rest };
   });
 }
 
@@ -214,7 +251,10 @@ function savePhoto(dataUrl: unknown, base: string): string {
 
 function insertExercises(postId: string, exercises: Exercise[]) {
   exercises.forEach((e, i) =>
-    stmt.insertExercise.run(postId, i, e.name, nameKey(e.name), e.sets, e.reps, e.amount, e.unit),
+    stmt.insertExercise.run(
+      postId, i, e.name, nameKey(e.name), e.sets, e.reps, e.amount, e.unit,
+      e.more.length ? JSON.stringify(e.more.map((l) => [l.sets, l.reps, l.amount])) : null,
+    ),
   );
 }
 
@@ -239,8 +279,8 @@ const stmt = {
   ),
   deleteExercises: db.prepare('DELETE FROM exercises WHERE post_id = ?'),
   insertExercise: db.prepare(
-    `INSERT INTO exercises (post_id, position, name, name_key, sets, reps, amount, unit)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO exercises (post_id, position, name, name_key, sets, reps, amount, unit, more)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
   // Every exercise the team has logged, most logged first, each with its most used
   // spelling (capitalised wins a tie) and unit, so the picker can suggest "Back squat" in kg.

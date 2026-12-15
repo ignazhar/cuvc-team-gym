@@ -5,13 +5,19 @@ export type WorkoutType = 'gym' | 'run' | 'other';
 export const UNITS = ['kg', 'lbs', 'km', 'm', 'cm', 'min', 's'] as const;
 export type Unit = (typeof UNITS)[number];
 
-export type Exercise = {
-  name: string;
+/** One line of an exercise: sets × reps at an amount. Any of them can be left out. */
+export type SetLine = {
   sets: number | null;
   reps: number | null;
-  /** Weight, distance, time or height, in `unit`. */
+  /** Weight, distance, time or height, in the exercise's `unit`. */
   amount: number | null;
+};
+
+/** The first line sits on the exercise itself; `more` holds the rest when sets differ (40 kg, then 50 kg…). */
+export type Exercise = SetLine & {
+  name: string;
   unit: Unit | null;
+  more: SetLine[];
 };
 
 export type Post = {

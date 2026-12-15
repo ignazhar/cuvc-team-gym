@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { WorkoutType } from '../api.ts';
 import { formatClock } from '../lib/dates.ts';
-import type { Draft } from '../lib/exercises.ts';
+import { restoreDrafts, type Draft } from '../lib/exercises.ts';
 import { KEYS, load, save } from '../lib/storage.ts';
 import { ExerciseList } from './Exercises.tsx';
 import { TYPE_LABEL } from './ui.tsx';
@@ -17,7 +17,10 @@ export function Timer({
 }: {
   onFinish: (type: WorkoutType, minutes: number, exercises: Draft[]) => void;
 }) {
-  const [running, setRunning] = useState<Running | null>(() => load<Running | null>(KEYS.timer, null));
+  const [running, setRunning] = useState<Running | null>(() => {
+    const r = load<Running | null>(KEYS.timer, null);
+    return r && { ...r, exercises: restoreDrafts(r.exercises) };
+  });
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
