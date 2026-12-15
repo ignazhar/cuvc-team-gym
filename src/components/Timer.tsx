@@ -5,7 +5,7 @@ import type { WorkoutDraft } from '../lib/draft.ts';
 import { restoreDrafts, type Draft } from '../lib/exercises.ts';
 import { KEYS, load, save } from '../lib/storage.ts';
 import { ExerciseList } from './Exercises.tsx';
-import { TYPE_LABEL } from './ui.tsx';
+import { SavedMark, TYPE_LABEL } from './ui.tsx';
 
 type Running = { type: WorkoutType; startedAt: number; exercises?: Draft[] };
 
@@ -30,6 +30,7 @@ export function Timer({
     return r && { ...r, exercises: restoreDrafts(r.exercises) };
   });
   const [now, setNow] = useState(Date.now());
+  const [saved, setSaved] = useState(true);
 
   useEffect(() => {
     if (!running) return;
@@ -39,7 +40,7 @@ export function Timer({
 
   const start = (type: WorkoutType) => {
     const r = { type, startedAt: Date.now() };
-    save(KEYS.timer, r);
+    setSaved(save(KEYS.timer, r));
     setRunning(r);
     setNow(r.startedAt);
   };
@@ -52,7 +53,7 @@ export function Timer({
   const setExercises = (exercises: Draft[]) => {
     if (!running) return;
     const r = { ...running, exercises };
-    save(KEYS.timer, r);
+    setSaved(save(KEYS.timer, r));
     setRunning(r);
   };
 
@@ -120,7 +121,10 @@ export function Timer({
       >
         Finish
       </button>
-      <ExerciseList className="timer-exercises" value={running.exercises ?? []} onChange={setExercises} />
+      <div className="timer-exercises">
+        <ExerciseList value={running.exercises ?? []} onChange={setExercises} />
+        <SavedMark ok={saved} />
+      </div>
     </div>
   );
 }

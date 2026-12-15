@@ -14,7 +14,7 @@ import { toDraft, toExercises, type Draft } from '../lib/exercises.ts';
 import { photoToJpeg } from '../lib/image.ts';
 import { KEYS, save } from '../lib/storage.ts';
 import { ExerciseList } from './Exercises.tsx';
-import { Segmented, TYPE_LABEL } from './ui.tsx';
+import { SavedMark, Segmented, TYPE_LABEL } from './ui.tsx';
 
 const QUICK_MINUTES = [30, 45, 60, 90];
 
@@ -54,11 +54,14 @@ export function PostForm({
   // A new workout is saved as it changes, until it's posted.
   const current: WorkoutDraft = { name, type, date, minutes, km, exercises, note, open: true };
   const posted = useRef(false);
+  const [fieldsSaved, setFieldsSaved] = useState(true);
+  const [photoSaved, setPhotoSaved] = useState(true);
   useEffect(() => {
-    if (!edit && !posted.current) saveDraft({ name, type, date, minutes, km, exercises, note, open: true });
+    if (edit || posted.current) return;
+    setFieldsSaved(saveDraft({ name, type, date, minutes, km, exercises, note, open: true }));
   }, [edit, name, type, date, minutes, km, exercises, note]);
   useEffect(() => {
-    if (!edit && !posted.current) saveDraftPhoto(photo);
+    if (!edit && !posted.current) setPhotoSaved(saveDraftPhoto(photo));
   }, [edit, photo]);
 
   // Closing keeps a workout that has something in it, for the timer panel to offer again.
@@ -150,7 +153,10 @@ export function PostForm({
         aria-label={title}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="sheet-title">{title}</h2>
+          <div className="sheet-head">
+            <h2 className="sheet-title">{title}</h2>
+            {!edit && <SavedMark ok={fieldsSaved && photoSaved} />}
+          </div>
           <button type="button" className="btn btn-ghost" onClick={close}>
             Close
           </button>

@@ -7,6 +7,15 @@ export const TYPE_LABEL: Record<WorkoutType, string> = {
   other: 'Other',
 };
 
+/** Tells the person that what they've typed is kept on this device, or that it couldn't be. */
+export function SavedMark({ ok }: { ok: boolean }) {
+  return (
+    <span className="saved" role="status" data-ok={ok}>
+      {ok ? 'Saved' : 'Not saved'}
+    </span>
+  );
+}
+
 export function initials(name: string): string {
   return (
     name
