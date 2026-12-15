@@ -19,7 +19,7 @@ A small web app where the team logs workouts and competes on weekly and all-time
   <br><sub>The same week in Volt, Crest, Lanes, Boathouse and Strain</sub>
 </p>
 
-There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. The top of the page greets you by that name, and a newly linked device picks it up. You can edit or delete your own posts: tap **Edit** to change anything, photo included, without the post moving in the feed. A post is yours if it was made from your device. To use two devices as one person, open **Settings → Link a device** on one, tap **Show code**, and type the code into the other within ten minutes.
+There are no accounts. You type your name; it's remembered on your device and matched case-insensitively, so "sam k" and "Sam K" are the same person. The top of the page greets you by that name next to the date, and a newly linked device picks it up. You can edit or delete your own posts: tap **Edit** to change anything, photo included, without the post moving in the feed. A post is yours if it was made from your device. To use two devices as one person, open **Settings → Link a device** on one, tap **Show code**, and type the code into the other within ten minutes.
 
 Photos are resized in the browser to ≤1600px JPEG before upload. That keeps them small and strips EXIF data, including GPS location.
 

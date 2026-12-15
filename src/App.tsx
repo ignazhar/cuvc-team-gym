@@ -100,7 +100,10 @@ export function App() {
           <h1 className="masthead-title">CUVC</h1>
         </div>
         {name ? (
-          <span className="masthead-date masthead-hello">Hello, {name}</span>
+          <div className="masthead-meta">
+            <span className="masthead-date">{todayLong.format(new Date())}</span>
+            <span className="masthead-date masthead-hello">Hello, {name}</span>
+          </div>
         ) : (
           <span className="masthead-date">{todayLong.format(new Date())}</span>
         )}

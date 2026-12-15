@@ -188,7 +188,17 @@ html[data-look='logbook'] {
     font-size: 0.8125rem;
     color: var(--muted);
   }
-  /* "Hello, <name>" takes the date's place and its styling; a long name is cut short. */
+  /* The date with "Hello, <name>": stacked on the right here, the greeting on top. Looks
+     with a line to spare (Split, Spine) put them at opposite ends of it instead. */
+  .masthead-meta {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    align-self: flex-end;
+    min-width: 0;
+    text-align: right;
+  }
+  /* The greeting is styled as the date is; a long name is cut short. */
   .masthead-hello {
     min-width: 0;
     max-width: 100%;
@@ -196,7 +206,7 @@ html[data-look='logbook'] {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .masthead:has(.masthead-hello) .masthead-brand {
+  .masthead:has(.masthead-meta) .masthead-brand {
     flex-shrink: 0;
   }
 
@@ -1840,7 +1850,7 @@ html[data-look='strain'] {
     }
     /* the date wraps in its narrow slot; a name gets the room there is */
     .masthead-hello {
-      max-width: none;
+      max-width: 100%;
     }
     .tabs {
       border-bottom: 2px solid var(--ink);
@@ -2201,6 +2211,11 @@ html[data-look='strain'] {
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
+    /* two lines beside the title: a size down, so the longest date still fits on one */
+    .masthead-meta .masthead-date {
+      font-size: 1rem;
+      line-height: 1.3;
+    }
     .tabs {
       margin-inline: -1rem;
       padding-inline: 1rem;
@@ -2483,6 +2498,16 @@ html[data-look='strain'] {
       margin-top: 0.6rem;
       color: var(--ink);
       font-weight: 300;
+    }
+    .masthead-meta {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      text-align: left;
+    }
+    .masthead-meta > :first-child {
+      flex-shrink: 0;
     }
     .tabs {
       counter-reset: tab;
@@ -2783,9 +2808,17 @@ html[data-look='strain'] {
       letter-spacing: 0.1em;
       text-transform: uppercase;
     }
-    /* the greeting sits top right, across from where the date goes */
-    .masthead-hello {
-      align-self: flex-end;
+    /* the date top left, the greeting across from it */
+    .masthead-meta {
+      flex-direction: row;
+      align-items: baseline;
+      align-self: stretch;
+      justify-content: space-between;
+      gap: 1rem;
+      text-align: left;
+    }
+    .masthead-meta > :first-child {
+      flex-shrink: 0;
     }
     .tab {
       border-bottom-width: 3px;
