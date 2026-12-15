@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError, type Post } from './api.ts';
+import { api, ApiError, type Post, type WorkoutType } from './api.ts';
 import { Feed } from './components/Feed.tsx';
 import { Leaderboard } from './components/Leaderboard.tsx';
-import { PostForm, type Prefill } from './components/PostForm.tsx';
+import { PostForm } from './components/PostForm.tsx';
 import { Settings } from './components/Settings.tsx';
 import { SwipeTabs } from './components/SwipeTabs.tsx';
 import { Timer } from './components/Timer.tsx';
+import { blankDraft, clearDraft, loadDraft, saveDraft, type WorkoutDraft } from './lib/draft.ts';
+import type { Draft } from './lib/exercises.ts';
 import { KEYS, load, save } from './lib/storage.ts';
 import { applyLook, initialLook, type LookId } from './looks.ts';
 
@@ -19,7 +21,9 @@ export function App() {
   const [gate, setGate] = useState<Gate>('checking');
   const [tab, setTab] = useState<Tab>('feed');
   const [person, setPerson] = useState<Person | null>(null);
-  const [form, setForm] = useState<Prefill | null>(null);
+  // The workout being logged and not yet posted. It outlives the form and the page.
+  const [draft, setDraft] = useState<WorkoutDraft | null>(loadDraft);
+  const [formOpen, setFormOpen] = useState(() => draft?.open ?? false);
   const [editing, setEditing] = useState<{ post: Post; onSaved: (post: Post) => void } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [look, setLook] = useState<LookId>(initialLook);
@@ -39,11 +43,30 @@ export function App() {
       .catch(() => setGate('open')); // let the feed show the connection error
   }, []);
 
-  const closeForm = useCallback(() => setForm(null), []);
   const closeEdit = useCallback(() => setEditing(null), []);
 
   if (gate === 'checking') return null;
   if (gate === 'locked') return <TeamCodeGate onUnlock={() => setGate('open')} />;
+
+  const openForm = () => {
+    setDraft((d) => d ?? blankDraft());
+    setFormOpen(true);
+  };
+
+  // The timed workout goes into the form, on top of anything already waiting there.
+  const finishTimer = (type: WorkoutType, minutes: number, exercises: Draft[]) => {
+    const d = draft ?? blankDraft();
+    const next = {
+      ...d,
+      type,
+      minutes: String(Math.min(minutes, 600)),
+      exercises: [...d.exercises, ...exercises],
+      open: true,
+    };
+    saveDraft(next);
+    setDraft(next);
+    setFormOpen(true);
+  };
 
   const showPerson = (p: Person | null) => {
     setPerson(p);
@@ -62,7 +85,15 @@ export function App() {
       </header>
 
       <div className="mb-4">
-        <Timer onFinish={(type, durationMin, exercises) => setForm({ type, durationMin, exercises })} />
+        <Timer
+          pending={formOpen ? null : draft}
+          onContinue={openForm}
+          onDiscard={() => {
+            clearDraft();
+            setDraft(null);
+          }}
+          onFinish={finishTimer}
+        />
       </div>
 
       <SwipeTabs
@@ -95,17 +126,21 @@ export function App() {
       </SwipeTabs>
 
       <div className="dock px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" onClick={() => setForm({})} className="btn btn-primary btn-lg mx-auto flex w-full max-w-xl">
+        <button type="button" onClick={openForm} className="btn btn-primary btn-lg mx-auto flex w-full max-w-xl">
           Log workout
         </button>
       </div>
 
-      {form && (
+      {formOpen && (
         <PostForm
-          prefill={form}
-          onClose={closeForm}
+          draft={draft ?? undefined}
+          onClose={(kept) => {
+            setDraft(kept);
+            setFormOpen(false);
+          }}
           onPosted={() => {
-            setForm(null);
+            setDraft(null);
+            setFormOpen(false);
             setPerson(null);
             setTab('feed');
             setRefreshKey((k) => k + 1);
