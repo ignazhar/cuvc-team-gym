@@ -1,5 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -35,6 +35,7 @@ const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 const MAX_BACKDATE_DAYS = 31;
 const MAX_EXERCISES = 30;
 const MAX_LINES = 12; // per exercise
+const LINK_CODE_MS = 10 * 60_000;
 
 mkdirSync(UPLOAD_DIR, { recursive: true });
 const db = openDb(path.join(DATA_DIR, 'team-gym.db'));
@@ -43,6 +44,8 @@ const photoCookie = TEAM_CODE ? teamCookie(DATA_DIR, TEAM_CODE) : null;
 // Per IP. Generous, since a whole team can share one wifi address after training.
 const wrongCodes = rateLimit(20, 15 * 60_000);
 const newPosts = rateLimit(60, 60 * 60_000);
+const newLinkCodes = rateLimit(30, 15 * 60_000);
+const wrongLinkCodes = rateLimit(10, 15 * 60_000);
 
 class HttpError extends Error {
   status: number;
@@ -87,7 +90,34 @@ function storedLines(json: string | null): SetLine[] {
   }
 }
 
-function toPublic(row: PostRow, exercises: ExerciseRow[] = []) {
+const DEVICE_KEY = /^[A-Za-z0-9_-]{24,64}$/;
+
+/**
+ * The person behind the calling device, which sends its secret key in `x-device-key`.
+ * With `create`, a device seen for the first time becomes a new person. Null when the
+ * device sent no key (an app loaded before keys existed).
+ */
+function ownerOf(req: Request, create = false): string | null {
+  const key = req.get('x-device-key') ?? '';
+  if (!DEVICE_KEY.test(key)) return null;
+  const hash = createHash('sha256').update(key).digest('base64url');
+  const known = stmt.deviceOwner.get(hash) as { owner: string } | undefined;
+  if (known) return known.owner;
+  if (!create) return null;
+  const owner = randomUUID();
+  stmt.addDevice.run(hash, owner, new Date().toISOString());
+  return owner;
+}
+
+/** As `ownerOf`, for calls that make no sense without a device. */
+function requireOwner(req: Request): string {
+  const owner = ownerOf(req, true);
+  if (!owner) throw new HttpError(400, 'Reload the app and try again');
+  return owner;
+}
+
+/** `owner` is the person asking, so the app knows which posts to offer Edit on. */
+function toPublic(row: PostRow, exercises: ExerciseRow[] = [], owner: string | null = null) {
   return {
     id: row.id,
     name: row.name,
@@ -99,6 +129,7 @@ function toPublic(row: PostRow, exercises: ExerciseRow[] = []) {
     note: row.note,
     photoUrl: row.photo ? `/uploads/${row.photo}` : null,
     createdAt: row.created_at,
+    mine: owner != null && row.owner === owner,
     exercises: exercises.map(
       (e): Exercise => ({
         name: e.name,
@@ -222,14 +253,17 @@ function parseWorkout(body: unknown, keptDate?: string): Workout {
 }
 
 /**
- * A post the caller may change. Posting hands out a token that only that device keeps,
- * and it must come back in `x-delete-token` (named before posts could be edited).
+ * A post the caller may change: one that belongs to the person behind this device. Posts
+ * older than device keys are still opened by the token posting handed out, sent back in
+ * `x-delete-token`, until the device claims them (see /api/claim).
  */
 function ownPost(req: Request, action: 'edit' | 'delete'): PostRow {
   const row = stmt.byId.get(String(req.params.id)) as PostRow | undefined;
   if (!row) throw new HttpError(404, 'Post not found');
-  if (!safeEqual(req.get('x-delete-token') ?? '', row.delete_token)) {
-    throw new HttpError(403, `You can only ${action} posts made from this device`);
+  const owner = ownerOf(req);
+  const owned = owner != null && row.owner === owner;
+  if (!owned && !safeEqual(req.get('x-delete-token') ?? '', row.delete_token)) {
+    throw new HttpError(403, `You can only ${action} your own posts`);
   }
   return row;
 }
@@ -269,9 +303,20 @@ function removePhoto(file: string | null) {
 
 const stmt = {
   insert: db.prepare(
-    `INSERT INTO posts (id, name, name_key, type, date, duration_min, distance_km, note, photo, delete_token, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO posts (id, name, name_key, type, date, duration_min, distance_km, note, photo, delete_token, created_at, owner)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
+  deviceOwner: db.prepare('SELECT owner FROM devices WHERE key_hash = ?'),
+  addDevice: db.prepare('INSERT INTO devices (key_hash, owner, created_at) VALUES (?, ?, ?)'),
+  setOwner: db.prepare('UPDATE posts SET owner = ? WHERE id = ?'),
+  expireLinkCodes: db.prepare('DELETE FROM link_codes WHERE expires_at <= ? OR owner = ?'),
+  addLinkCode: db.prepare('INSERT OR IGNORE INTO link_codes (code, owner, expires_at) VALUES (?, ?, ?)'),
+  linkCode: db.prepare('SELECT owner FROM link_codes WHERE code = ? AND expires_at > ?'),
+  dropLinkCode: db.prepare('DELETE FROM link_codes WHERE code = ?'),
+  // Linking: everything one person had becomes the other's.
+  mergePosts: db.prepare('UPDATE posts SET owner = ? WHERE owner = ?'),
+  mergeDevices: db.prepare('UPDATE devices SET owner = ? WHERE owner = ?'),
+  mergeLinkCodes: db.prepare('UPDATE link_codes SET owner = ? WHERE owner = ?'),
   byId: db.prepare('SELECT * FROM posts WHERE id = ?'),
   update: db.prepare(
     `UPDATE posts SET name = ?, name_key = ?, type = ?, date = ?, duration_min = ?, distance_km = ?, note = ?, photo = ?
@@ -373,8 +418,9 @@ app.get('/api/posts', requireTeam, (req, res) => {
                ORDER BY created_at DESC, id DESC LIMIT ?`;
   const rows = db.prepare(sql).all(...params, limit) as PostRow[];
   const exercises = exercisesFor(rows.map((r) => r.id));
+  const owner = ownerOf(req);
   res.json({
-    posts: rows.map((r) => toPublic(r, exercises.get(r.id))),
+    posts: rows.map((r) => toPublic(r, exercises.get(r.id), owner)),
     nextBefore: rows.length === limit ? rows[rows.length - 1].created_at : null,
   });
 });
@@ -391,11 +437,13 @@ app.post('/api/posts', requireTeam, (req, res) => {
   const deleteToken = randomBytes(18).toString('base64url');
   const photo = b.photo ? savePhoto(b.photo, id) : null;
   const createdAt = new Date().toISOString();
+  const owner = ownerOf(req, true);
 
   db.exec('BEGIN');
   try {
     stmt.insert.run(
       id, w.name, nameKey(w.name), w.type, w.date, w.durationMin, w.distanceKm, w.note, photo, deleteToken, createdAt,
+      owner,
     );
     insertExercises(id, w.exercises);
     db.exec('COMMIT');
@@ -406,7 +454,75 @@ app.post('/api/posts', requireTeam, (req, res) => {
   }
 
   const row = stmt.byId.get(id) as PostRow;
-  res.status(201).json({ post: toPublic(row, exercisesFor([id]).get(id)), deleteToken });
+  res.status(201).json({ post: toPublic(row, exercisesFor([id]).get(id), owner), deleteToken });
+});
+
+// A device hands in the tokens of posts it made before devices had keys, and they become
+// its person's posts like any other.
+app.post('/api/claim', requireTeam, (req, res) => {
+  const owner = requireOwner(req);
+  const tokens = (req.body as { tokens?: unknown } | undefined)?.tokens;
+  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) throw new HttpError(400, 'Invalid tokens');
+  let claimed = 0;
+  for (const [id, token] of Object.entries(tokens).slice(0, 2000)) {
+    const row = stmt.byId.get(id) as PostRow | undefined;
+    if (!row || typeof token !== 'string' || !safeEqual(token, row.delete_token)) continue;
+    stmt.setOwner.run(owner, id);
+    claimed++;
+  }
+  res.json({ claimed });
+});
+
+// Linking two devices: one asks for a short code, the other types it in within ten
+// minutes, and from then on they are the same person. Each code works once.
+app.post('/api/link', requireTeam, (req, res) => {
+  const ip = clientIp(req);
+  const wait = newLinkCodes.blockedFor(ip);
+  if (wait) throw new HttpError(429, `Too many codes. Try again in ${Math.ceil(wait / 60)} min.`);
+  newLinkCodes.hit(ip);
+
+  const owner = requireOwner(req);
+  const now = Date.now();
+  stmt.expireLinkCodes.run(new Date(now).toISOString(), owner);
+  const expiresAt = new Date(now + LINK_CODE_MS).toISOString();
+  for (let tries = 0; tries < 5; tries++) {
+    const code = String(randomInt(1_000_000)).padStart(6, '0');
+    if (stmt.addLinkCode.run(code, owner, expiresAt).changes) {
+      res.status(201).json({ code, expiresAt });
+      return;
+    }
+  }
+  throw new HttpError(503, 'Try again');
+});
+
+app.post('/api/link/redeem', requireTeam, (req, res) => {
+  const ip = clientIp(req);
+  const wait = wrongLinkCodes.blockedFor(ip);
+  if (wait) throw new HttpError(429, `Too many wrong codes. Try again in ${Math.ceil(wait / 60)} min.`);
+
+  const me = requireOwner(req);
+  const raw = (req.body as { code?: unknown } | undefined)?.code;
+  const code = typeof raw === 'string' ? raw.replace(/\D/g, '') : '';
+  const found = stmt.linkCode.get(code, new Date().toISOString()) as { owner: string } | undefined;
+  if (!found) {
+    wrongLinkCodes.hit(ip);
+    throw new HttpError(400, 'That code is not right, or it has expired');
+  }
+
+  db.exec('BEGIN');
+  try {
+    if (found.owner !== me) {
+      stmt.mergePosts.run(found.owner, me);
+      stmt.mergeDevices.run(found.owner, me);
+      stmt.mergeLinkCodes.run(found.owner, me);
+    }
+    stmt.dropLinkCode.run(code);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  res.json({ ok: true });
 });
 
 // Replaces the whole workout. `photo` left out keeps the current one; null removes it.
@@ -433,7 +549,7 @@ app.put('/api/posts/:id', requireTeam, (req, res) => {
   if (photo !== row.photo) removePhoto(row.photo);
 
   const updated = stmt.byId.get(row.id) as PostRow;
-  res.json({ post: toPublic(updated, exercisesFor([row.id]).get(row.id)) });
+  res.json({ post: toPublic(updated, exercisesFor([row.id]).get(row.id), ownerOf(req)) });
 });
 
 app.get('/api/exercises', requireTeam, (_req, res) => {

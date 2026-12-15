@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { api } from '../api.ts';
 import { LOOKS, type LookId } from '../looks.ts';
 
 const GROUPS = [
@@ -50,6 +51,98 @@ export function Settings({ look, onLook }: { look: LookId; onLook: (id: LookId) 
           </div>
         ))}
       </fieldset>
+
+      <LinkDevices />
     </section>
+  );
+}
+
+/** Makes this device and another one the same person, so either can edit the other's posts. */
+function LinkDevices() {
+  const [shown, setShown] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [entry, setEntry] = useState('');
+  const [busy, setBusy] = useState<'show' | 'link' | null>(null);
+  const [error, setError] = useState('');
+  const [linked, setLinked] = useState(false);
+
+  // A code that no longer works shouldn't stay on screen.
+  useEffect(() => {
+    if (!shown) return;
+    const left = new Date(shown.expiresAt).getTime() - Date.now();
+    const t = setTimeout(() => setShown(null), Math.max(left, 0));
+    return () => clearTimeout(t);
+  }, [shown]);
+
+  const run = async (what: 'show' | 'link', task: () => Promise<void>) => {
+    setBusy(what);
+    setError('');
+    setLinked(false);
+    try {
+      await task();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(null);
+  };
+
+  const show = () => run('show', async () => setShown(await api.linkCode()));
+
+  const link = (e: FormEvent) => {
+    e.preventDefault();
+    run('link', async () => {
+      await api.link(entry);
+      setEntry('');
+      setLinked(true);
+    });
+  };
+
+  return (
+    <fieldset className="link">
+      <legend className="sheet-title">Link a device</legend>
+
+      <div className="link-row">
+        <p className="label">Code for your other device</p>
+        {shown ? (
+          <output className="link-code num">
+            {shown.code.slice(0, 3)} {shown.code.slice(3)}
+          </output>
+        ) : (
+          <button type="button" className="btn btn-outline" onClick={show} disabled={busy != null}>
+            Show code
+          </button>
+        )}
+      </div>
+
+      <form className="link-row" onSubmit={link}>
+        <label className="label" htmlFor="link-entry">
+          Code from your other device
+        </label>
+        <div className="link-entry">
+          <input
+            id="link-entry"
+            className="field num"
+            value={entry}
+            onChange={(e) => setEntry(e.target.value.replace(/[^\d ]/g, '').slice(0, 7))}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="000 000"
+          />
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy != null || entry.replace(/\D/g, '').length !== 6}
+          >
+            Link
+          </button>
+        </div>
+      </form>
+
+      {error && <p className="error text-sm">{error}</p>}
+      {linked && (
+        <span className="saved" role="status" data-ok="true">
+          Linked
+        </span>
+      )}
+    </fieldset>
   );
 }

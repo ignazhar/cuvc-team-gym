@@ -31,6 +31,7 @@ export type PostRow = {
   photo: string | null; // file name inside the uploads dir
   delete_token: string;
   created_at: string; // ISO timestamp
+  owner: string | null; // the person who may change it (see `devices`); null on posts older than device keys
 };
 
 // Each entry runs once, in order. Append new migrations; never edit old ones.
@@ -63,6 +64,21 @@ const MIGRATIONS = [
    );
    CREATE INDEX exercises_name ON exercises (name_key);`,
   `ALTER TABLE exercises ADD COLUMN more TEXT;`,
+  // A person is whoever holds one of a set of linked devices. Each device keeps a secret
+  // key, stored here only as its hash; linking two devices gives them the same owner.
+  `ALTER TABLE posts ADD COLUMN owner TEXT;
+   CREATE INDEX posts_owner ON posts (owner);
+   CREATE TABLE devices (
+     key_hash   TEXT PRIMARY KEY,
+     owner      TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX devices_owner ON devices (owner);
+   CREATE TABLE link_codes (
+     code       TEXT PRIMARY KEY,
+     owner      TEXT NOT NULL,
+     expires_at TEXT NOT NULL
+   );`,
 ];
 
 export function openDb(file: string): DatabaseSync {
