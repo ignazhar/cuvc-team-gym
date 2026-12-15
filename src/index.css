@@ -430,6 +430,23 @@ html[data-look='logbook'] {
   .ex-x {
     color: var(--muted);
   }
+  /* Removes one line: at the far end of the cell the first line's unit sits in. */
+  .ex-remove-line {
+    justify-self: end;
+  }
+  .ex-add-set {
+    justify-self: start;
+    padding: 0.3rem 0.7rem;
+    border: 1px dashed var(--muted);
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .ex-add-set:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
   .ex-add {
     display: flex;
     align-items: center;
@@ -458,11 +475,11 @@ html[data-look='logbook'] {
     grid-column: 1 / -1;
     margin-top: 0.5rem;
   }
-  .panel-live :is(.ex-add, .ex-remove, .ex-x) {
+  .panel-live :is(.ex-add, .ex-add-set, .ex-remove, .ex-x) {
     color: inherit;
     opacity: 0.75;
   }
-  .panel-live .ex-add {
+  .panel-live :is(.ex-add, .ex-add-set) {
     border-color: currentColor;
   }
   .panel-live .ex-suggest .chip {
@@ -472,7 +489,7 @@ html[data-look='logbook'] {
   .panel-live .ex-suggest .chip:hover {
     border-color: currentColor;
   }
-  .panel-live :is(.ex-add, .ex-remove):hover {
+  .panel-live :is(.ex-add, .ex-add-set, .ex-remove):hover {
     opacity: 1;
   }
 
@@ -529,10 +546,13 @@ html[data-look='logbook'] {
     border-bottom: 1px dotted var(--muted);
     opacity: 0.6;
   }
+  /* A line each when the sets differ; a long run of weights wraps at its arrows. */
   .post-ex-figs {
+    display: grid;
     flex-shrink: 0;
+    max-width: 72%;
     font-weight: 600;
-    white-space: nowrap;
+    text-align: right;
   }
   .post-photo {
     display: block;

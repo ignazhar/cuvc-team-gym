@@ -1,4 +1,4 @@
-import type { Exercise, Unit } from '../api.ts';
+import { UNITS, type Exercise, type SetLine, type Unit } from '../api.ts';
 import { KEYS, load, save } from './storage.ts';
 
 export type Suggestion = { name: string; unit: Unit | null };
@@ -115,38 +115,85 @@ export function amountWord(unit: Unit): string {
   return 'time';
 }
 
-/** "3 × 5 · 80 kg", "12 reps", "3 × 60 s", "5 km". */
-export function formatFigures(e: Exercise): string {
-  const amount = e.amount != null && e.unit ? `${e.amount} ${e.unit}` : '';
-  if (e.sets && e.reps) return [`${e.sets} × ${e.reps}`, amount].filter(Boolean).join(' · ');
-  if (e.reps) return [`${e.reps} rep${e.reps === 1 ? '' : 's'}`, amount].filter(Boolean).join(' · ');
-  if (e.sets && amount) return `${e.sets} × ${amount}`;
-  if (e.sets) return `${e.sets} set${e.sets === 1 ? '' : 's'}`;
+/** "3 × 5 · 80 kg", "12 reps", "3 × 60 s", "5 km". Spaces inside a figure don't break. */
+function lineFigures(l: SetLine, unit: Unit | null): string {
+  const amount = l.amount != null && unit ? `${l.amount}\u00a0${unit}` : '';
+  if (l.sets && l.reps) return [`${l.sets}\u00a0×\u00a0${l.reps}`, amount].filter(Boolean).join(' · ');
+  if (l.reps) return [`${l.reps}\u00a0rep${l.reps === 1 ? '' : 's'}`, amount].filter(Boolean).join(' · ');
+  if (l.sets && amount) return `${l.sets}\u00a0×\u00a0${amount}`;
+  if (l.sets) return `${l.sets}\u00a0set${l.sets === 1 ? '' : 's'}`;
   return amount;
 }
 
-/** An exercise as it's being typed: every field is the input's text. */
-export type Draft = { id: string; name: string; sets: string; reps: string; amount: string; unit: Unit };
+/**
+ * An exercise's figures, a string per line shown. Single sets at the same reps
+ * fold into one: "3 × 5 · 40 → 50 → 60 kg".
+ */
+export function formatFigures(e: Exercise): string[] {
+  const lines: SetLine[] = [e, ...e.more];
+  if (lines.length > 1 && e.unit && lines.every((l) => (l.sets ?? 1) === 1 && l.reps === e.reps && l.amount != null)) {
+    const ladder = `${lines.map((l) => l.amount).join(' →\u00a0')}\u00a0${e.unit}`;
+    return [e.reps ? `${lines.length}\u00a0×\u00a0${e.reps} · ${ladder}` : ladder];
+  }
+  return lines.map((l) => lineFigures(l, e.unit)).filter(Boolean);
+}
+
+/** A line as it's being typed: every field is the input's text. */
+export type LineDraft = { id: string; sets: string; reps: string; amount: string };
+/** An exercise as it's being typed. It always has at least one line. */
+export type Draft = { id: string; name: string; unit: Unit; lines: LineDraft[] };
+
+export const MAX_LINES = 12;
 
 let seq = 0;
-export const newDraft = (): Draft => ({
-  id: `${Date.now().toString(36)}-${seq++}`,
-  name: '',
+const newId = () => `${Date.now().toString(36)}-${seq++}`;
+
+export const newLine = (from: Partial<LineDraft> = {}): LineDraft => ({
+  id: newId(),
   sets: '',
   reps: '',
   amount: '',
-  unit: preferredWeight(),
+  ...from,
 });
+
+export const newDraft = (): Draft => ({ id: newId(), name: '', unit: preferredWeight(), lines: [newLine()] });
+
+const lineDraft = (l: SetLine): LineDraft =>
+  newLine({
+    sets: l.sets ? String(l.sets) : '',
+    reps: l.reps ? String(l.reps) : '',
+    amount: l.amount ? String(l.amount) : '',
+  });
 
 /** A posted exercise back as a draft, for editing. */
 export const toDraft = (e: Exercise): Draft => ({
   ...newDraft(),
   name: e.name,
-  sets: e.sets ? String(e.sets) : '',
-  reps: e.reps ? String(e.reps) : '',
-  amount: e.amount ? String(e.amount) : '',
   ...(e.unit && { unit: e.unit }),
+  lines: [e, ...e.more].map(lineDraft),
 });
+
+/**
+ * Drafts read back from this device's storage. Ones saved before an exercise
+ * could have several lines kept their figures on the draft itself.
+ */
+export function restoreDrafts(stored: unknown): Draft[] {
+  if (!Array.isArray(stored)) return [];
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  const line = (l: Record<string, unknown>) =>
+    newLine({ sets: text(l.sets), reps: text(l.reps), amount: text(l.amount), ...(text(l.id) && { id: text(l.id) }) });
+  return stored
+    .filter((d): d is Record<string, unknown> => d != null && typeof d === 'object')
+    .map((d) => ({
+      id: text(d.id) || newId(),
+      name: text(d.name),
+      unit: UNITS.includes(d.unit as Unit) ? (d.unit as Unit) : preferredWeight(),
+      lines:
+        Array.isArray(d.lines) && d.lines.length
+          ? (d.lines as Record<string, unknown>[]).filter((l) => l != null && typeof l === 'object').map(line)
+          : [line({ ...d, id: '' })],
+    }));
+}
 
 /** Keep only what a field can hold: whole numbers, or a decimal with one point. */
 export function cleanCount(v: string, maxDigits: number): string {
@@ -159,19 +206,21 @@ export function cleanAmount(v: string): string {
 
 const positive = (v: string) => (Number(v) > 0 ? Number(v) : null);
 
-/** The drafts ready to post, or a message if one has numbers but no name. Blank rows are dropped. */
+/** The drafts ready to post, or a message if one has numbers but no name. Blank rows and lines are dropped. */
 export function toExercises(drafts: Draft[]): Exercise[] | string {
   const out: Exercise[] = [];
   for (const d of drafts) {
     const name = d.name.trim();
-    const sets = positive(d.sets);
-    const reps = positive(d.reps);
-    const amount = positive(d.amount);
+    const [first = { sets: null, reps: null, amount: null }, ...more] = d.lines
+      .map((l): SetLine => ({ sets: positive(l.sets), reps: positive(l.reps), amount: positive(l.amount) }))
+      .filter((l) => l.sets || l.reps || l.amount);
+    const hasFigures = first.sets || first.reps || first.amount;
     if (!name) {
-      if (sets || reps || amount) return 'Name each exercise, or remove the one without a name';
+      if (hasFigures) return 'Name each exercise, or remove the one without a name';
       continue;
     }
-    out.push({ name, sets, reps, amount, unit: amount ? d.unit : null });
+    const hasAmount = first.amount != null || more.some((l) => l.amount != null);
+    out.push({ name, ...first, unit: hasAmount ? d.unit : null, more });
   }
   return out;
 }

@@ -16,6 +16,7 @@ export type ExerciseRow = {
   reps: number | null;
   amount: number | null; // weight, distance, time or height, in `unit`
   unit: Unit | null;
+  more: string | null; // further lines as JSON [[sets, reps, amount], …], when sets differ
 };
 
 export type PostRow = {
@@ -61,6 +62,7 @@ const MIGRATIONS = [
      PRIMARY KEY (post_id, position)
    );
    CREATE INDEX exercises_name ON exercises (name_key);`,
+  `ALTER TABLE exercises ADD COLUMN more TEXT;`,
 ];
 
 export function openDb(file: string): DatabaseSync {

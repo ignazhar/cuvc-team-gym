@@ -96,7 +96,11 @@ function PostCard({
               <li key={i} className="post-ex">
                 <span className="post-ex-name">{e.name}</span>
                 <span className="post-ex-lead" aria-hidden />
-                <span className="post-ex-figs num">{formatFigures(e)}</span>
+                <span className="post-ex-figs num">
+                  {formatFigures(e).map((line, j) => (
+                    <span key={j}>{line}</span>
+                  ))}
+                </span>
               </li>
             ))}
           </ul>
