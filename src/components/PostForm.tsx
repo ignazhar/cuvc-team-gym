@@ -1,40 +1,49 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type NewPost, type Post, type WorkoutType } from '../api.ts';
 import { addDays, todayISO } from '../lib/dates.ts';
+import {
+  blankDraft,
+  clearDraft,
+  isBlank,
+  loadDraftPhoto,
+  saveDraft,
+  saveDraftPhoto,
+  type WorkoutDraft,
+} from '../lib/draft.ts';
 import { toDraft, toExercises, type Draft } from '../lib/exercises.ts';
 import { photoToJpeg } from '../lib/image.ts';
-import { KEYS, load, save } from '../lib/storage.ts';
+import { KEYS, save } from '../lib/storage.ts';
 import { ExerciseList } from './Exercises.tsx';
 import { Segmented, TYPE_LABEL } from './ui.tsx';
 
-export type Prefill = { type?: WorkoutType; durationMin?: number; exercises?: Draft[] };
-
 const QUICK_MINUTES = [30, 45, 60, 90];
 
-/** Logs a new workout, or with `edit`, changes one already posted. */
+/**
+ * Logs a new workout, or with `edit`, changes one already posted. A new workout
+ * starts from `draft` and is saved on this device as it's filled in.
+ */
 export function PostForm({
-  prefill = {},
+  draft,
   edit,
   onClose,
   onPosted,
 }: {
-  prefill?: Prefill;
+  draft?: WorkoutDraft;
   edit?: Post;
-  onClose: () => void;
+  /** `kept` is the unposted workout left behind for later, if there's anything in it. */
+  onClose: (kept: WorkoutDraft | null) => void;
   onPosted: (post: Post) => void;
 }) {
-  const [name, setName] = useState(() => edit?.name ?? load<string>(KEYS.name, ''));
-  const [type, setType] = useState<WorkoutType>(edit?.type ?? prefill.type ?? 'gym');
-  const [date, setDate] = useState(edit?.date ?? todayISO());
-  const [minutes, setMinutes] = useState(() => {
-    const m = edit?.durationMin ?? prefill.durationMin;
-    return m ? String(Math.min(m, 600)) : '';
-  });
-  const [km, setKm] = useState(edit?.distanceKm != null ? String(edit.distanceKm) : '');
-  const [exercises, setExercises] = useState<Draft[]>(() => edit?.exercises.map(toDraft) ?? prefill.exercises ?? []);
-  const [note, setNote] = useState(edit?.note ?? '');
-  // The posted photo's URL until it's removed or replaced by a new JPEG data URL.
-  const [photo, setPhoto] = useState<string | null>(edit?.photoUrl ?? null);
+  const [start] = useState(() => draft ?? blankDraft());
+  const [name, setName] = useState(edit?.name ?? start.name);
+  const [type, setType] = useState<WorkoutType>(edit?.type ?? start.type);
+  const [date, setDate] = useState(edit?.date ?? start.date);
+  const [minutes, setMinutes] = useState(edit ? String(edit.durationMin) : start.minutes);
+  const [km, setKm] = useState(edit ? (edit.distanceKm != null ? String(edit.distanceKm) : '') : start.km);
+  const [exercises, setExercises] = useState<Draft[]>(() => edit?.exercises.map(toDraft) ?? start.exercises);
+  const [note, setNote] = useState(edit?.note ?? start.note);
+  // A posted photo's URL, or a new JPEG data URL.
+  const [photo, setPhoto] = useState<string | null>(() => (edit ? edit.photoUrl : loadDraftPhoto()));
   const [photoBusy, setPhotoBusy] = useState(false);
   const [knownNames, setKnownNames] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -42,16 +51,40 @@ export function PostForm({
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
+  // A new workout is saved as it changes, until it's posted.
+  const current: WorkoutDraft = { name, type, date, minutes, km, exercises, note, open: true };
+  const posted = useRef(false);
+  useEffect(() => {
+    if (!edit && !posted.current) saveDraft({ name, type, date, minutes, km, exercises, note, open: true });
+  }, [edit, name, type, date, minutes, km, exercises, note]);
+  useEffect(() => {
+    if (!edit && !posted.current) saveDraftPhoto(photo);
+  }, [edit, photo]);
+
+  // Closing keeps a workout that has something in it, for the timer panel to offer again.
+  const close = () => {
+    if (edit) return onClose(null);
+    if (isBlank(current, photo)) {
+      clearDraft();
+      return onClose(null);
+    }
+    const kept = { ...current, open: false };
+    saveDraft(kept);
+    onClose(kept);
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
   useEffect(() => {
     api.names().then((r) => setKnownNames(r.names), () => {});
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
     };
-  }, [onClose]);
+  }, []);
 
   const pickPhoto = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
@@ -90,7 +123,11 @@ export function PostForm({
         ...(photo !== (edit?.photoUrl ?? null) && { photo }),
       };
       const post = edit ? await api.updatePost(edit.id, body) : await api.createPost(body);
-      if (!edit) save(KEYS.name, name.trim());
+      if (!edit) {
+        posted.current = true;
+        clearDraft();
+        save(KEYS.name, name.trim());
+      }
       onPosted(post);
     } catch (e) {
       setError((e as Error).message);
@@ -105,7 +142,7 @@ export function PostForm({
   const title = edit ? 'Edit workout' : 'Log a workout';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center" onClick={close}>
       <form
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
@@ -114,7 +151,7 @@ export function PostForm({
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="sheet-title">{title}</h2>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <button type="button" className="btn btn-ghost" onClick={close}>
             Close
           </button>
         </div>

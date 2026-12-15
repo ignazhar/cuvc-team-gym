@@ -22,6 +22,8 @@ export const KEYS = {
   name: 'tg.name',
   teamCode: 'tg.teamCode',
   timer: 'tg.timer',
+  draft: 'tg.draft', // the workout being logged, until it's posted or discarded
+  draftPhoto: 'tg.draftPhoto', // its photo, a JPEG data URL
   deleteTokens: 'tg.deleteTokens', // { [postId]: token } for posts made on this device
   weightUnit: 'tg.weightUnit', // kg or lbs, whichever this person last picked
   theme: 'tg.theme2', // replaces 'tg.theme' and 'tg.look' before it, so everyone starts on the new default
