@@ -471,9 +471,36 @@ html[data-look='logbook'] {
   }
   /* Under the running clock: its own line, inked like the rest of the live panel. */
   .timer-exercises {
+    display: grid;
     flex-basis: 100%;
     grid-column: 1 / -1;
+    gap: 0.5rem;
     margin-top: 0.5rem;
+  }
+  /* "Saved": what's typed is kept on this device. */
+  .saved {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .saved[data-ok='true']::before {
+    content: '✓ ';
+  }
+  .saved[data-ok='false'] {
+    color: var(--danger);
+  }
+  .timer-exercises .saved {
+    justify-self: end;
+  }
+  .panel-live .saved[data-ok='true'] {
+    color: inherit;
+    opacity: 0.75;
+  }
+  .sheet-head {
+    display: grid;
+    gap: 0.15rem;
   }
   .panel-live :is(.ex-add, .ex-add-set, .ex-remove, .ex-x) {
     color: inherit;

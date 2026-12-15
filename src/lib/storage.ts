@@ -9,12 +9,14 @@ export function load<T>(key: string, fallback: T): T {
   }
 }
 
-export function save(key: string, value: unknown): void {
+/** False when the browser wouldn't keep it (storage blocked or full). */
+export function save(key: string, value: unknown): boolean {
   try {
     if (value === undefined || value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // ignore
+    return false;
   }
 }
 
