@@ -31,6 +31,18 @@ type Swatch = { bg: string; ink: string; accent: string; font: string; weight: n
 
 export const LOOKS = [
   {
+    id: 'split',
+    name: 'Split',
+    group: 'club',
+    swatch: {
+      bg: '#f5f7f7',
+      ink: '#16201f',
+      accent: '#e8470c',
+      font: "'Red Hat Display Variable', sans-serif",
+      weight: 900,
+    },
+  },
+  {
     id: 'away',
     name: 'Away kit',
     group: 'club',
@@ -104,18 +116,6 @@ export const LOOKS = [
     },
   },
   {
-    id: 'split',
-    name: 'Split',
-    group: 'more',
-    swatch: {
-      bg: '#f5f7f7',
-      ink: '#16201f',
-      accent: '#e8470c',
-      font: "'Red Hat Display Variable', sans-serif",
-      weight: 900,
-    },
-  },
-  {
     id: 'strain',
     name: 'Strain',
     group: 'more',
@@ -131,7 +131,7 @@ export const LOOKS = [
 
 export type LookId = (typeof LOOKS)[number]['id'];
 
-export const DEFAULT_LOOK: LookId = 'away';
+export const DEFAULT_LOOK: LookId = 'split';
 
 const isLook = (v: unknown): v is LookId => LOOKS.some((l) => l.id === v);
 
@@ -143,10 +143,15 @@ export function initialLook(): LookId {
   return isLook(stored) ? stored : DEFAULT_LOOK;
 }
 
-export function applyLook(id: LookId): void {
+/** Shows a look without saving it, so people who never pick one follow the default. */
+export function showLook(id: LookId): void {
   document.documentElement.dataset.look = id;
-  save(KEYS.theme, id);
   syncThemeColor();
+}
+
+export function applyLook(id: LookId): void {
+  showLook(id);
+  save(KEYS.theme, id);
 }
 
 // Tints the phone's browser bar to match the top of the page: the header band

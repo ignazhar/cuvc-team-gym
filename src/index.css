@@ -2595,11 +2595,27 @@ html[data-look='strain'] {
   /* ---------- Split ---------- */
   html[data-look='split'] {
     .masthead {
+      position: relative;
+      isolation: isolate;
       flex-direction: column-reverse;
       align-items: flex-start;
       gap: 0.4rem;
       padding-bottom: 0.9rem;
       border-bottom: 0;
+    }
+    /* the club lion, dim behind the masthead, as on the Away kit */
+    .masthead::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: -1.5rem;
+      right: -1rem;
+      width: 16rem;
+      aspect-ratio: 594 / 385;
+      background-color: color-mix(in srgb, var(--ink) 6%, transparent);
+      -webkit-mask: url('/cuvc-lion-mask.png') center / contain no-repeat;
+      mask: url('/cuvc-lion-mask.png') center / contain no-repeat;
+      pointer-events: none;
     }
     .masthead-title {
       font-size: 3.25rem;

@@ -24,5 +24,5 @@ export const KEYS = {
   timer: 'tg.timer',
   deleteTokens: 'tg.deleteTokens', // { [postId]: token } for posts made on this device
   weightUnit: 'tg.weightUnit', // kg or lbs, whichever this person last picked
-  theme: 'tg.theme', // replaces the old 'tg.look', so everyone starts on the new default
+  theme: 'tg.theme2', // replaces 'tg.theme' and 'tg.look' before it, so everyone starts on the new default
 } as const;
