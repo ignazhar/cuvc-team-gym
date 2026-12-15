@@ -573,38 +573,82 @@ html[data-look='logbook'] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
   }
-  /* The name, then a chip for each line: "3 sets" beside "5 × 80 kg". */
+  /*
+   * name   [ 3 sets  5 × 80 kg ]
+   * One grid for the whole list: name, then the box's sets, reps and amount.
+   * Each box sits in those columns, so the boxes are one width and line up.
+   */
   .post-exercises {
+    container-type: inline-size;
     display: grid;
-    gap: 0.7rem;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    row-gap: 0.45rem;
     margin-top: 0.85rem;
   }
+  .post-ex {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: baseline;
+  }
   .post-ex-name {
-    display: block;
-    font-weight: 600;
+    grid-column: 1;
+    min-width: 0;
+    padding-right: 0.5rem;
     overflow-wrap: anywhere;
   }
-  .post-ex-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.35rem;
-  }
-  .post-ex-chip {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5em;
-    padding: 0.15rem 0.55rem;
+  .post-ex-box {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 2 / -1;
+    column-gap: 0.35em;
+    row-gap: 0.1rem;
+    padding: 0.2rem 0.5rem;
     border-radius: var(--radius);
     background: color-mix(in srgb, var(--ink) 7%, transparent);
     font-size: 0.9375rem;
     white-space: nowrap;
   }
+  .post-ex-row {
+    display: contents;
+  }
+  .post-ex-row > * {
+    grid-row: var(--row);
+  }
   .post-ex-sets {
+    grid-column: 1;
+    padding-right: 0.2em;
     color: var(--muted);
   }
+  .post-ex-lead,
   .post-ex-figure {
     font-weight: 600;
+    text-align: right;
+  }
+  .post-ex-lead {
+    grid-column: 2;
+  }
+  .post-ex-figure {
+    grid-column: 3;
+  }
+  .post-ex-figure[data-span='2'] {
+    grid-column: 2 / span 2;
+  }
+  .post-ex-figure[data-span='3'] {
+    grid-column: 1 / -1;
+  }
+  /* A narrow post: smaller figures leave the names more room. */
+  @container (max-width: 17rem) {
+    .post-ex-box {
+      font-size: 0.875rem;
+    }
+  }
+  /* Too narrow for a name beside its box: the name gets a line to itself. */
+  @container (max-width: 14rem) {
+    .post-ex-name {
+      grid-column: 1 / -1;
+      padding-right: 0;
+    }
   }
   .post-photo {
     display: block;

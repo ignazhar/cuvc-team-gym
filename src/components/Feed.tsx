@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { api, type Exercise, type Post } from '../api.ts';
 import { dayParts, formatDay, formatMinutes, formatPace } from '../lib/dates.ts';
 import { figureRows } from '../lib/exercises.ts';
@@ -121,18 +121,25 @@ function PostCard({
   );
 }
 
-/** The name, then a chip for each line of the exercise: "3 sets" beside "5 × 80 kg". */
+/**
+ * The name, and beside it a box with a row for each line of the exercise:
+ * "3 sets  5 × 80 kg". The boxes share the list's columns, so they are one
+ * width and their sets, reps and amounts line up down the post.
+ */
 function ExerciseItem({ exercise }: { exercise: Exercise }) {
   const rows = figureRows(exercise);
   return (
     <li className="post-ex">
       <span className="post-ex-name">{exercise.name}</span>
       {rows.length > 0 && (
-        <ul className="post-ex-chips">
+        <ul className="post-ex-box num">
           {rows.map((r, i) => (
-            <li key={i} className="post-ex-chip num">
+            <li key={i} className="post-ex-row" style={{ '--row': i + 1 } as CSSProperties}>
               {r.sets && <span className="post-ex-sets">{r.sets}</span>}
-              <span className="post-ex-figure">{r.figure}</span>
+              {r.lead && <span className="post-ex-lead">{r.lead}</span>}
+              <span className="post-ex-figure" data-span={r.lead ? undefined : r.sets ? 2 : 3}>
+                {r.figure}
+              </span>
             </li>
           ))}
         </ul>
