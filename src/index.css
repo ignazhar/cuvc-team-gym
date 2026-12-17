@@ -839,7 +839,25 @@ html[data-look='logbook'] {
     padding: 0.75rem;
   }
   .timer-label {
-    margin-right: auto;
+    flex: 1 1 0;
+  }
+  /* The buttons that start it: a row of their own on a phone, beside the label when there's room. */
+  .timer-start {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 0.5rem;
+  }
+  .timer-start .btn {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+  }
+  @media (min-width: 40rem) {
+    .timer-start {
+      flex: none;
+    }
+    .timer-start .btn {
+      padding-inline: 1rem;
+    }
   }
   .week-nav {
     display: flex;
@@ -2536,9 +2554,17 @@ html[data-look='strain'] {
     }
     .timer {
       display: grid;
-      grid-template-columns: 6.75rem 1fr 1fr;
-      column-gap: 1rem;
+      grid-template-columns: 6.75rem 1fr;
+      gap: 0.5rem 1rem;
       padding: 0.75rem 0;
+    }
+    .timer-start {
+      grid-column: 1 / -1;
+    }
+    @media (min-width: 40rem) {
+      .timer-start {
+        grid-column: 2;
+      }
     }
     .timer .btn {
       padding-inline: 0.5rem;

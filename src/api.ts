@@ -1,6 +1,7 @@
 import { KEYS, load, save } from './lib/storage.ts';
 
-export type WorkoutType = 'gym' | 'run' | 'other';
+export const WORKOUT_TYPES = ['gym', 'run', 'volleyball', 'other'] as const;
+export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
 export const UNITS = ['kg', 'lbs', 'km', 'm', 'cm', 'min', 's'] as const;
 export type Unit = (typeof UNITS)[number];

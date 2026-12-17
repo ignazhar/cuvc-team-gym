@@ -6,7 +6,7 @@ A small web app where the team logs workouts and competes on weekly and all-time
   <img src="docs/screenshots/app.png" width="840" alt="Three phone screens: the workout feed, the team activity heatmap, and the weekly rankings with medals and day dots">
 </p>
 
-- **Log a workout:** your name, gym / run / other, minutes, date, and optionally distance for runs, a note and a photo as proof. On a phone, **Take photo** opens the camera straight away; **Choose photo** picks one from the library.
+- **Log a workout:** your name, gym / run / volleyball / other, minutes, date, and optionally distance for runs, a note and a photo as proof. On a phone, **Take photo** opens the camera straight away; **Choose photo** picks one from the library.
 - **Exercises:** tap **+ Add exercise** in the post form, or under the running timer as you go. Type a name and pick from suggestions (what the team logs most, then a starter list for volleyball S&C), then sets × reps and an amount in kg, lbs, km, m, cm, min or s. When the weight changes from set to set, tap **+ Set** for a line each. The feed shows each name with a box beside it, a row per line: "5 sets  5 × 82.5 kg", with sets, reps and amounts lined up down the post.
 - **Timer:** start a stopwatch when you begin. It survives closing the tab or locking your phone, and so do the exercises you add while it runs: a **✓ Saved** mark under them says so. **Finish** fills in the post form for you. The form is saved on your phone as you fill it in, photo included: reload, lock the phone or close it by accident, and it comes back as you left it, until you post or discard it.
 - **Feed:** everyone's workouts, newest first. Tap a name to see only their posts.

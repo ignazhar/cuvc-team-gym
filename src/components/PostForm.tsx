@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, type NewPost, type Post, type WorkoutType } from '../api.ts';
+import { api, WORKOUT_TYPES, type NewPost, type Post, type WorkoutType } from '../api.ts';
 import { addDays, todayISO } from '../lib/dates.ts';
 import {
   blankDraft,
@@ -187,7 +187,7 @@ export function PostForm({
               label="Workout type"
               value={type}
               onChange={setType}
-              options={(['gym', 'run', 'other'] as const).map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+              options={WORKOUT_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
             />
           </div>
 

@@ -222,7 +222,7 @@ function parseWorkout(body: unknown, keptDate?: string): Workout {
   const name = typeof b.name === 'string' ? cleanName(b.name) : '';
   if (!name || name.length > 40) throw new HttpError(400, 'Enter your name (max 40 characters)');
 
-  if (!WORKOUT_TYPES.includes(b.type as WorkoutType)) throw new HttpError(400, 'Pick gym, run or other');
+  if (!WORKOUT_TYPES.includes(b.type as WorkoutType)) throw new HttpError(400, 'Pick gym, run, volleyball or other');
   const type = b.type as WorkoutType;
 
   if (!isIsoDate(b.date)) throw new HttpError(400, 'Invalid date');
