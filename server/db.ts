@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 
-export const WORKOUT_TYPES = ['gym', 'run', 'other'] as const;
+export const WORKOUT_TYPES = ['gym', 'run', 'volleyball', 'other'] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
 /** Units an exercise's amount can be in. Append only: stored rows keep their unit. */
@@ -79,6 +79,13 @@ const MIGRATIONS = [
      owner      TEXT NOT NULL,
      expires_at TEXT NOT NULL
    );`,
+  // Drops the CHECK that only let in gym, run and other; the server checks the type (see
+  // WORKOUT_TYPES). The column is swapped rather than the table rebuilt because dropping
+  // `posts` would cascade to every exercise.
+  `ALTER TABLE posts ADD COLUMN new_type TEXT NOT NULL DEFAULT 'other';
+   UPDATE posts SET new_type = type;
+   ALTER TABLE posts DROP COLUMN type;
+   ALTER TABLE posts RENAME COLUMN new_type TO type;`,
 ];
 
 export function openDb(file: string): DatabaseSync {

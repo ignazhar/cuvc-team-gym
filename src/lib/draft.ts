@@ -1,4 +1,4 @@
-import type { WorkoutType } from '../api.ts';
+import { WORKOUT_TYPES, type WorkoutType } from '../api.ts';
 import { todayISO } from './dates.ts';
 import { restoreDrafts, type Draft } from './exercises.ts';
 import { KEYS, load, save } from './storage.ts';
@@ -38,7 +38,7 @@ export function loadDraft(): WorkoutDraft | null {
   const text = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
   return {
     name: text(d.name) || blank.name,
-    type: d.type === 'run' || d.type === 'other' ? d.type : 'gym',
+    type: WORKOUT_TYPES.find((t) => t === d.type) ?? blank.type,
     date: /^\d{4}-\d{2}-\d{2}$/.test(text(d.date)) ? text(d.date) : blank.date,
     minutes: text(d.minutes),
     km: text(d.km),

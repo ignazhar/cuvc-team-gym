@@ -84,12 +84,20 @@ export function Timer({
   if (!running) {
     return (
       <div className="panel timer">
-        <span className="label timer-label">Timer</span>
-        {(['gym', 'run'] as const).map((t) => (
-          <button key={t} type="button" className="btn btn-outline" onClick={() => start(t)}>
-            Start {TYPE_LABEL[t].toLowerCase()}
-          </button>
-        ))}
+        <span className="label timer-label">Start timer</span>
+        <div className="timer-start">
+          {(['gym', 'run', 'volleyball'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              className="btn btn-outline"
+              aria-label={`Start ${TYPE_LABEL[t].toLowerCase()} timer`}
+              onClick={() => start(t)}
+            >
+              {TYPE_LABEL[t]}
+            </button>
+          ))}
+        </div>
       </div>
     );
   }

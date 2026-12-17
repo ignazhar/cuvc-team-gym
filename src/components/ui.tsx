@@ -4,6 +4,7 @@ import type { WorkoutType } from '../api.ts';
 export const TYPE_LABEL: Record<WorkoutType, string> = {
   gym: 'Gym',
   run: 'Run',
+  volleyball: 'Volleyball',
   other: 'Other',
 };
 
