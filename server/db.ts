@@ -86,6 +86,18 @@ const MIGRATIONS = [
    UPDATE posts SET new_type = type;
    ALTER TABLE posts DROP COLUMN type;
    ALTER TABLE posts RENAME COLUMN new_type TO type;`,
+  // Every exercise ever logged, kept for suggestions when the posts that used it are gone.
+  // Starts with the ones in posts now, each with its latest spelling and unit.
+  `CREATE TABLE exercise_names (
+     name_key TEXT PRIMARY KEY,
+     name     TEXT NOT NULL,
+     unit     TEXT
+   );
+   INSERT INTO exercise_names (name_key, name, unit)
+   SELECT k.name_key,
+          (SELECT name FROM exercises WHERE name_key = k.name_key ORDER BY rowid DESC LIMIT 1),
+          (SELECT unit FROM exercises WHERE name_key = k.name_key AND unit IS NOT NULL ORDER BY rowid DESC LIMIT 1)
+   FROM (SELECT DISTINCT name_key FROM exercises) k;`,
 ];
 
 export function openDb(file: string): DatabaseSync {

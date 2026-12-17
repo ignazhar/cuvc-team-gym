@@ -284,12 +284,13 @@ function savePhoto(dataUrl: unknown, base: string): string {
 }
 
 function insertExercises(postId: string, exercises: Exercise[]) {
-  exercises.forEach((e, i) =>
+  exercises.forEach((e, i) => {
     stmt.insertExercise.run(
       postId, i, e.name, nameKey(e.name), e.sets, e.reps, e.amount, e.unit,
       e.more.length ? JSON.stringify(e.more.map((l) => [l.sets, l.reps, l.amount])) : null,
-    ),
-  );
+    );
+    stmt.rememberExercise.run(nameKey(e.name), e.name, e.unit);
+  });
 }
 
 function removePhoto(file: string | null) {
@@ -328,8 +329,13 @@ const stmt = {
     `INSERT INTO exercises (post_id, position, name, name_key, sets, reps, amount, unit, more)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
-  // Every exercise the team has logged, most logged first, each with its most used
+  rememberExercise: db.prepare(
+    `INSERT INTO exercise_names (name_key, name, unit) VALUES (?, ?, ?)
+     ON CONFLICT (name_key) DO UPDATE SET name = excluded.name, unit = COALESCE(excluded.unit, unit)`,
+  ),
+  // Every exercise the team has ever logged, most logged first, each with its most used
   // spelling (capitalised wins a tie) and unit, so the picker can suggest "Back squat" in kg.
+  // Ones no longer in any post come last, as they were last logged.
   exerciseNames: db.prepare(
     `WITH spellings AS (
        SELECT name_key, name,
@@ -342,12 +348,13 @@ const stmt = {
        SELECT name_key, unit, ROW_NUMBER() OVER (PARTITION BY name_key ORDER BY COUNT(*) DESC, MAX(rowid) DESC) AS rn
        FROM exercises WHERE unit IS NOT NULL GROUP BY name_key, unit
      )
-     SELECT s.name, u.unit
-     FROM (SELECT name_key, COUNT(*) AS n FROM exercises GROUP BY name_key) t
-     JOIN spellings s ON s.name_key = t.name_key AND s.rn = 1
-     LEFT JOIN units u ON u.name_key = t.name_key AND u.rn = 1
-     ORDER BY t.n DESC, s.name COLLATE NOCASE
-     LIMIT 300`,
+     SELECT COALESCE(s.name, k.name) AS name, COALESCE(u.unit, k.unit) AS unit
+     FROM exercise_names k
+     LEFT JOIN (SELECT name_key, COUNT(*) AS n FROM exercises GROUP BY name_key) t ON t.name_key = k.name_key
+     LEFT JOIN spellings s ON s.name_key = k.name_key AND s.rn = 1
+     LEFT JOIN units u ON u.name_key = k.name_key AND u.rn = 1
+     ORDER BY COALESCE(t.n, 0) DESC, COALESCE(s.name, k.name) COLLATE NOCASE
+     LIMIT 1000`,
   ),
   delete: db.prepare('DELETE FROM posts WHERE id = ?'),
   // Each person is shown with the spelling they use most ("Sam K" over a one-off "sam k");
